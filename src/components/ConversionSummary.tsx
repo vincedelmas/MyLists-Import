@@ -8,6 +8,7 @@ import {
     MEDIA_TYPE_META,
     MediaType,
     MYLISTS_IMPORTS_URL,
+    Status,
     type MyListsImportItem,
 } from "@/lib/mylists-schema";
 import {
@@ -35,6 +36,25 @@ const PROVIDER_LABEL: Record<ApiProviderType, string> = {
     [ApiProviderType.IGDB]: "IGDB",
     [ApiProviderType.BOOKS]: "Books",
     [ApiProviderType.MANGA]: "MAL",
+};
+
+
+const statusBadgeClass = (status: Status): string => {
+    switch (status) {
+        case Status.COMPLETED:
+            return "border-brand/35 bg-brand/14 text-brand-text";
+        case Status.IN_PROGRESS:
+        case Status.MULTIPLAYER:
+        case Status.ENDLESS:
+        case Status.RANDOM:
+            return "border-info/35 bg-info/14 text-info";
+        case Status.ON_HOLD:
+            return "border-warning/35 bg-warning/14 text-warning";
+        case Status.DROPPED:
+            return "border-destructive/35 bg-destructive/14 text-destructive";
+        default:
+            return "border-border-strong/70 bg-secondary text-foreground/85";
+    }
 };
 
 
@@ -169,11 +189,11 @@ export function ConversionSummary({ result, onReset }: ConversionSummaryProps) {
     return (
         <div className="flex flex-col gap-5">
             {/* Result banner + download actions */}
-            <div className="rounded-xl border border-brand/40 bg-brand/6 p-5">
+            <div className="rounded-xl border border-brand/40 bg-brand/9 p-5">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="space-y-1">
-                        <div className="flex items-center gap-2 text-base font-semibold">
-                            <CheckCircle2 className="size-5 text-brand"/>
+                        <div className="flex items-center gap-2 text-base font-semibold text-foreground">
+                            <CheckCircle2 className="size-5 text-brand-text"/>
                             Ready to import — {result.items.length.toLocaleString()} item{result.items.length === 1 ? "" : "s"}
                         </div>
                         <p className="text-xs text-muted-foreground">
@@ -187,7 +207,7 @@ export function ConversionSummary({ result, onReset }: ConversionSummaryProps) {
                     <button
                         type="button"
                         onClick={onReset}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:text-foreground"
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-strong/80 bg-card px-3 py-1.5 text-xs font-medium text-foreground/85 transition hover:border-brand/50 hover:bg-card-hover hover:text-foreground"
                     >
                         <RotateCcw className="size-3.5"/>
                         Convert another file
@@ -201,7 +221,7 @@ export function ConversionSummary({ result, onReset }: ConversionSummaryProps) {
                         return (
                             <span
                                 key={type}
-                                className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium"
+                                className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground"
                             >
                                 <span className="size-2 rounded-full" style={{ backgroundColor: meta.colorVar }}/>
                                 {meta.label}
@@ -219,7 +239,7 @@ export function ConversionSummary({ result, onReset }: ConversionSummaryProps) {
                         <button
                             type="button"
                             onClick={handleDownloadAll}
-                            className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-xs transition hover:opacity-90"
+                            className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm shadow-brand/20 transition hover:brightness-105"
                         >
                             <Download className="size-4"/>
                             Download all ({result.exportFiles.length} files)
@@ -231,15 +251,15 @@ export function ConversionSummary({ result, onReset }: ConversionSummaryProps) {
                             key={file.filename}
                             type="button"
                             onClick={() => downloadJsonFile(file)}
-                            className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium shadow-xs transition ${
+                            className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm transition ${
                                 result.exportFiles.length === 1
-                                    ? "bg-primary text-primary-foreground hover:opacity-90"
-                                    : "border border-border bg-card text-foreground hover:border-brand/60"
+                                    ? "bg-primary font-semibold text-primary-foreground shadow-sm shadow-brand/20 hover:brightness-105"
+                                    : "border border-border-strong/80 bg-card font-medium text-foreground hover:border-brand/60 hover:bg-card-hover"
                             }`}
                         >
                             <Download className="size-4"/>
                             {result.exportFiles.length === 1 ? `Download ${file.filename}` : file.filename}
-                            <span className="text-xs opacity-75">
+                            <span className="text-xs opacity-80">
                                 ({file.itemCount.toLocaleString()} · {formatBytes(file.byteSize)})
                             </span>
                         </button>
@@ -249,7 +269,7 @@ export function ConversionSummary({ result, onReset }: ConversionSummaryProps) {
                         href={MYLISTS_IMPORTS_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium transition hover:border-brand/60 hover:text-primary"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong/80 bg-card px-4 py-2 text-sm font-medium text-foreground transition hover:border-brand/60 hover:bg-card-hover hover:text-brand-text"
                     >
                         Upload on MyLists
                         <ExternalLink className="size-4"/>
@@ -261,35 +281,33 @@ export function ConversionSummary({ result, onReset }: ConversionSummaryProps) {
 
             {/* Converted items preview (Table / JSON) */}
             {result.items.length > 0 && (
-                <div className="rounded-xl border border-border bg-card">
+                <div className="overflow-hidden rounded-xl border border-border bg-card">
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
-                        <div className="flex items-center gap-3">
-                            <div className="inline-flex rounded-lg border border-border bg-background p-0.5">
-                                <button
-                                    type="button"
-                                    onClick={() => setViewMode("table")}
-                                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                                        viewMode === "table"
-                                            ? "bg-primary text-primary-foreground"
-                                            : "text-muted-foreground hover:text-foreground"
-                                    }`}
-                                >
-                                    <Table2 className="size-3.5"/>
-                                    Table ({filteredItems.length.toLocaleString()})
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setViewMode("json")}
-                                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                                        viewMode === "json"
-                                            ? "bg-primary text-primary-foreground"
-                                            : "text-muted-foreground hover:text-foreground"
-                                    }`}
-                                >
-                                    <Code2 className="size-3.5"/>
-                                    JSON v3
-                                </button>
-                            </div>
+                        <div className="inline-flex rounded-lg border border-border bg-background p-0.5">
+                            <button
+                                type="button"
+                                onClick={() => setViewMode("table")}
+                                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition ${
+                                    viewMode === "table"
+                                        ? "bg-primary font-semibold text-primary-foreground"
+                                        : "font-medium text-muted-foreground hover:text-foreground"
+                                }`}
+                            >
+                                <Table2 className="size-3.5"/>
+                                Table ({filteredItems.length.toLocaleString()})
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setViewMode("json")}
+                                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition ${
+                                    viewMode === "json"
+                                        ? "bg-primary font-semibold text-primary-foreground"
+                                        : "font-medium text-muted-foreground hover:text-foreground"
+                                }`}
+                            >
+                                <Code2 className="size-3.5"/>
+                                JSON v3
+                            </button>
                         </div>
 
                         {viewMode === "table" ? (
@@ -302,10 +320,10 @@ export function ConversionSummary({ result, onReset }: ConversionSummaryProps) {
                                                 setTypeFilter("all");
                                                 setPage(1);
                                             }}
-                                            className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                                            className={`cursor-pointer rounded-md px-2.5 py-1 text-xs transition ${
                                                 typeFilter === "all"
-                                                    ? "bg-primary text-primary-foreground"
-                                                    : "bg-secondary text-muted-foreground hover:text-foreground"
+                                                    ? "bg-primary font-semibold text-primary-foreground"
+                                                    : "bg-secondary font-medium text-foreground/80 hover:bg-card-hover hover:text-foreground"
                                             }`}
                                         >
                                             All
@@ -318,10 +336,10 @@ export function ConversionSummary({ result, onReset }: ConversionSummaryProps) {
                                                     setTypeFilter(type);
                                                     setPage(1);
                                                 }}
-                                                className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                                                className={`cursor-pointer rounded-md px-2.5 py-1 text-xs transition ${
                                                     typeFilter === type
-                                                        ? "bg-primary text-primary-foreground"
-                                                        : "bg-secondary text-muted-foreground hover:text-foreground"
+                                                        ? "bg-primary font-semibold text-primary-foreground"
+                                                        : "bg-secondary font-medium text-foreground/80 hover:bg-card-hover hover:text-foreground"
                                                 }`}
                                             >
                                                 {MEDIA_TYPE_META[type].label}
@@ -340,7 +358,7 @@ export function ConversionSummary({ result, onReset }: ConversionSummaryProps) {
                                             setPage(1);
                                         }}
                                         placeholder="Filter title, ID, status…"
-                                        className="h-8 w-48 rounded-lg border border-border bg-background pr-2.5 pl-8 text-xs focus:border-brand focus:outline-none"
+                                        className="h-8 w-48 rounded-lg border border-border-strong/70 bg-background pr-2.5 pl-8 text-xs text-foreground placeholder:text-muted-foreground focus:border-brand focus:outline-none"
                                     />
                                 </div>
                             </div>
@@ -353,10 +371,10 @@ export function ConversionSummary({ result, onReset }: ConversionSummaryProps) {
                                                 key={file.filename}
                                                 type="button"
                                                 onClick={() => setJsonPartIdx(idx)}
-                                                className={`cursor-pointer rounded-md px-2.5 py-1 font-mono text-[11px] font-medium transition ${
+                                                className={`cursor-pointer rounded-md px-2.5 py-1 font-mono text-[11px] transition ${
                                                     jsonPartIdx === idx
-                                                        ? "bg-primary text-primary-foreground"
-                                                        : "bg-secondary text-muted-foreground hover:text-foreground"
+                                                        ? "bg-primary font-semibold text-primary-foreground"
+                                                        : "bg-secondary font-medium text-foreground/80 hover:text-foreground"
                                                 }`}
                                             >
                                                 Part {idx + 1}
@@ -370,9 +388,9 @@ export function ConversionSummary({ result, onReset }: ConversionSummaryProps) {
                                     onClick={() => {
                                         void handleCopyJson();
                                     }}
-                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1 text-xs font-medium transition hover:border-brand/60 hover:text-primary"
+                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-strong/80 bg-background px-3 py-1 text-xs font-medium text-foreground transition hover:border-brand/60 hover:text-brand-text"
                                 >
-                                    {copied ? <Check className="size-3.5 text-brand"/> : <Copy className="size-3.5"/>}
+                                    {copied ? <Check className="size-3.5 text-brand-text"/> : <Copy className="size-3.5"/>}
                                     {copied ? "Copied!" : "Copy JSON"}
                                 </button>
                             </div>
@@ -383,14 +401,14 @@ export function ConversionSummary({ result, onReset }: ConversionSummaryProps) {
                         <>
                             <div className="overflow-x-auto">
                                 <table className="w-full text-left text-xs">
-                                    <thead className="bg-muted/50 text-muted-foreground">
+                                    <thead className="bg-background/60 text-muted-foreground">
                                         <tr>
-                                            <th className="px-4 py-2 font-medium">Title</th>
-                                            <th className="px-4 py-2 font-medium">Year</th>
-                                            <th className="px-4 py-2 font-medium">Type</th>
-                                            <th className="px-4 py-2 font-medium">Status</th>
-                                            <th className="px-4 py-2 font-medium">Rating</th>
-                                            <th className="px-4 py-2 font-medium">Details</th>
+                                            <th className="px-4 py-2.5 font-medium">Title</th>
+                                            <th className="px-4 py-2.5 font-medium">Year</th>
+                                            <th className="px-4 py-2.5 font-medium">Type</th>
+                                            <th className="px-4 py-2.5 font-medium">Status</th>
+                                            <th className="px-4 py-2.5 font-medium">Rating</th>
+                                            <th className="px-4 py-2.5 font-medium">Details</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-border/70">
@@ -399,17 +417,20 @@ export function ConversionSummary({ result, onReset }: ConversionSummaryProps) {
                                             const badges = buildItemBadges(item);
 
                                             return (
-                                                <tr key={`${item.mediaType}-${item.mediaName ?? item.externalApiId ?? idx}-${idx}`}>
-                                                    <td className="px-4 py-2.5 font-medium">
+                                                <tr
+                                                    key={`${item.mediaType}-${item.mediaName ?? item.externalApiId ?? idx}-${idx}`}
+                                                    className="transition hover:bg-card-hover/55"
+                                                >
+                                                    <td className="px-4 py-2.5 font-medium text-foreground">
                                                         <span className="inline-flex items-center gap-1.5">
                                                             {item.mediaName ?? (item.externalApiId ? `#${item.externalApiId}` : "-")}
-                                                            {item.favorite && <Heart className="size-3 shrink-0 fill-favorite text-favorite"/>}
+                                                            {item.favorite && <Heart className="size-3.5 shrink-0 fill-favorite text-favorite"/>}
                                                             {item.comment && (
                                                                 <span
                                                                     title={item.comment}
-                                                                    className="inline-flex items-center text-muted-foreground"
+                                                                    className="inline-flex items-center text-muted-foreground hover:text-foreground"
                                                                 >
-                                                                    <MessageSquareText className="size-3"/>
+                                                                    <MessageSquareText className="size-3.5"/>
                                                                 </span>
                                                             )}
                                                         </span>
@@ -418,13 +439,17 @@ export function ConversionSummary({ result, onReset }: ConversionSummaryProps) {
                                                         {item.releaseDate ?? "-"}
                                                     </td>
                                                     <td className="px-4 py-2.5">
-                                                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                                                            <span className="size-1.5 rounded-full" style={{ backgroundColor: meta.colorVar }}/>
+                                                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-foreground/90">
+                                                            <span className="size-2 rounded-full" style={{ backgroundColor: meta.colorVar }}/>
                                                             {meta.label}
                                                         </span>
                                                     </td>
-                                                    <td className="px-4 py-2.5 whitespace-nowrap">{item.status}</td>
-                                                    <td className="px-4 py-2.5 tabular-nums whitespace-nowrap">
+                                                    <td className="px-4 py-2.5 whitespace-nowrap">
+                                                        <span className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-medium ${statusBadgeClass(item.status)}`}>
+                                                            {item.status}
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-4 py-2.5 tabular-nums whitespace-nowrap text-foreground">
                                                         {item.rating != null ? (
                                                             <span className="inline-flex items-center gap-1">
                                                                 <Star className="size-3 fill-rating text-rating"/>
@@ -436,12 +461,12 @@ export function ConversionSummary({ result, onReset }: ConversionSummaryProps) {
                                                     </td>
                                                     <td className="px-4 py-2.5">
                                                         {badges.length > 0 ? (
-                                                            <div className="flex flex-wrap gap-1">
+                                                            <div className="flex flex-wrap gap-1.5">
                                                                 {badges.map(badge => (
                                                                     <span
                                                                         key={badge.label}
                                                                         title={badge.title}
-                                                                        className="rounded-md bg-secondary px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground"
+                                                                        className="rounded-md border border-border/80 bg-background/70 px-1.5 py-0.5 font-mono text-[10.5px] text-foreground/80"
                                                                     >
                                                                         {badge.label}
                                                                     </span>
@@ -473,7 +498,7 @@ export function ConversionSummary({ result, onReset }: ConversionSummaryProps) {
                                             type="button"
                                             disabled={currentPage <= 1}
                                             onClick={() => setPage(p => Math.max(1, p - 1))}
-                                            className="cursor-pointer rounded-md border border-border px-2.5 py-1 disabled:cursor-not-allowed disabled:opacity-40"
+                                            className="cursor-pointer rounded-md border border-border-strong/70 bg-background px-2.5 py-1 text-foreground transition hover:border-brand/50 disabled:cursor-not-allowed disabled:opacity-40"
                                         >
                                             Previous
                                         </button>
@@ -481,7 +506,7 @@ export function ConversionSummary({ result, onReset }: ConversionSummaryProps) {
                                             type="button"
                                             disabled={currentPage >= totalPages}
                                             onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                                            className="cursor-pointer rounded-md border border-border px-2.5 py-1 disabled:cursor-not-allowed disabled:opacity-40"
+                                            className="cursor-pointer rounded-md border border-border-strong/70 bg-background px-2.5 py-1 text-foreground transition hover:border-brand/50 disabled:cursor-not-allowed disabled:opacity-40"
                                         >
                                             Next
                                         </button>
@@ -490,7 +515,7 @@ export function ConversionSummary({ result, onReset }: ConversionSummaryProps) {
                             )}
                         </>
                     ) : (
-                        <pre className="max-h-[30rem] overflow-auto bg-background/80 p-4 font-mono text-[11.5px] leading-relaxed text-foreground/90">
+                        <pre className="max-h-[30rem] overflow-auto bg-background p-4 font-mono text-[11.5px] leading-relaxed text-foreground/90">
                             <code>{jsonPreviewText}</code>
                         </pre>
                     )}

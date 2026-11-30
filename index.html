@@ -1,22 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>MyLists Import — Convert Your Media Lists</title>
         <meta name="description" content="Convert exports from Letterboxd, IMDb, Trakt, Simkl, Goodreads, StoryGraph, Steam, MyAnimeList, AniList, Yamtrack, and more into MyLists JSON v3 right in your browser. 100% client-side." />
         <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-        <script>
-            (function () {
-                const stored = localStorage.getItem("mylists-import-theme");
-                const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-                if (stored === "dark" || (!stored && prefersDark)) {
-                    document.documentElement.classList.add("dark");
-                }
-            })();
-        </script>
     </head>
-    <body class="min-h-screen bg-background text-foreground antialiased">
+    <body class="min-h-screen bg-background text-foreground antialiased selection:bg-brand/30 selection:text-foreground">
         <div id="root"></div>
         <script type="module" src="/src/main.tsx"></script>
     </body>

@@ -34,28 +34,28 @@ export function IssuesTable({ issues }: { issues: ConversionIssue[] }) {
     const slice = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
     return (
-        <div className="rounded-xl border border-border bg-card">
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
             <button
                 type="button"
                 onClick={() => setOpen(v => !v)}
-                className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3 text-left"
+                className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-card-hover/50"
             >
-                <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
                     <AlertTriangle className={`size-4 ${counts.error > 0 ? "text-destructive" : "text-warning"}`}/>
                     <span>Notices &amp; skipped rows</span>
                     <span className="flex flex-wrap items-center gap-1.5 font-normal">
                         {counts.error > 0 && (
-                            <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-[11px] font-medium text-destructive">
+                            <span className="rounded-full border border-destructive/35 bg-destructive/14 px-2 py-0.5 text-[11px] font-medium text-destructive">
                                 {counts.error} error{counts.error === 1 ? "" : "s"}
                             </span>
                         )}
                         {counts.warning > 0 && (
-                            <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium text-warning">
+                            <span className="rounded-full border border-warning/35 bg-warning/14 px-2 py-0.5 text-[11px] font-medium text-warning">
                                 {counts.warning} warning{counts.warning === 1 ? "" : "s"}
                             </span>
                         )}
                         {counts.skipped > 0 && (
-                            <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                            <span className="rounded-full border border-border-strong/70 bg-secondary px-2 py-0.5 text-[11px] font-medium text-foreground/80">
                                 {counts.skipped} skipped
                             </span>
                         )}
@@ -76,10 +76,10 @@ export function IssuesTable({ issues }: { issues: ConversionIssue[] }) {
                                         setSeverityFilter(sev);
                                         setPage(1);
                                     }}
-                                    className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium capitalize transition ${
+                                    className={`cursor-pointer rounded-md px-2.5 py-1 text-xs capitalize transition ${
                                         severityFilter === sev
-                                            ? "bg-primary text-primary-foreground"
-                                            : "bg-secondary text-muted-foreground hover:text-foreground"
+                                            ? "bg-primary font-semibold text-primary-foreground"
+                                            : "bg-secondary font-medium text-foreground/80 hover:text-foreground"
                                     }`}
                                 >
                                     {sev === "all" ? `All (${issues.length})` : `${sev} (${counts[sev]})`}
@@ -90,7 +90,7 @@ export function IssuesTable({ issues }: { issues: ConversionIssue[] }) {
 
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs">
-                            <thead className="bg-muted/50 text-muted-foreground">
+                            <thead className="bg-background/60 text-muted-foreground">
                                 <tr>
                                     <th className="px-4 py-2 font-medium">File</th>
                                     <th className="px-4 py-2 font-medium">Row</th>
@@ -101,18 +101,18 @@ export function IssuesTable({ issues }: { issues: ConversionIssue[] }) {
                             </thead>
                             <tbody className="divide-y divide-border/70">
                                 {slice.map((issue, idx) => (
-                                    <tr key={`${issue.file}-${issue.row ?? idx}-${issue.reason}`}>
+                                    <tr key={`${issue.file}-${issue.row ?? idx}-${issue.reason}`} className="transition hover:bg-card-hover/50">
                                         <td className="px-4 py-2 font-mono text-[11px] text-muted-foreground">{issue.file}</td>
                                         <td className="px-4 py-2 tabular-nums text-muted-foreground">{issue.row ?? "-"}</td>
-                                        <td className="px-4 py-2 font-medium">{issue.title ?? "-"}</td>
+                                        <td className="px-4 py-2 font-medium text-foreground">{issue.title ?? "-"}</td>
                                         <td className="px-4 py-2">
                                             <span
-                                                className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium capitalize ${
+                                                className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize ${
                                                     issue.severity === "error"
-                                                        ? "bg-destructive/15 text-destructive"
+                                                        ? "border-destructive/35 bg-destructive/14 text-destructive"
                                                         : issue.severity === "warning"
-                                                            ? "bg-warning/15 text-warning"
-                                                            : "bg-secondary text-muted-foreground"
+                                                            ? "border-warning/35 bg-warning/14 text-warning"
+                                                            : "border-border-strong/70 bg-secondary text-foreground/80"
                                                 }`}
                                             >
                                                 {issue.severity}
@@ -133,7 +133,7 @@ export function IssuesTable({ issues }: { issues: ConversionIssue[] }) {
                                     type="button"
                                     disabled={currentPage <= 1}
                                     onClick={() => setPage(p => Math.max(1, p - 1))}
-                                    className="cursor-pointer rounded-md border border-border px-2.5 py-1 disabled:cursor-not-allowed disabled:opacity-40"
+                                    className="cursor-pointer rounded-md border border-border-strong/70 bg-background px-2.5 py-1 text-foreground transition hover:border-brand/50 disabled:cursor-not-allowed disabled:opacity-40"
                                 >
                                     Previous
                                 </button>
@@ -141,7 +141,7 @@ export function IssuesTable({ issues }: { issues: ConversionIssue[] }) {
                                     type="button"
                                     disabled={currentPage >= totalPages}
                                     onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                                    className="cursor-pointer rounded-md border border-border px-2.5 py-1 disabled:cursor-not-allowed disabled:opacity-40"
+                                    className="cursor-pointer rounded-md border border-border-strong/70 bg-background px-2.5 py-1 text-foreground transition hover:border-brand/50 disabled:cursor-not-allowed disabled:opacity-40"
                                 >
                                     Next
                                 </button>

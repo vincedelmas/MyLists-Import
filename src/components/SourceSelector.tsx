@@ -35,7 +35,6 @@ const formatAcceptedExtensions = (accept: string): string => {
         .map(s => s.trim())
         .filter(s => s.startsWith("."));
 
-    // Collapse ".xml,.gz,.xml.gz" into ".xml.gz / .xml"
     const hasXmlGz = exts.includes(".xml.gz");
     const filtered = hasXmlGz
         ? [".xml.gz", ...exts.filter(e => e !== ".xml.gz" && e !== ".gz")]
@@ -84,10 +83,10 @@ export function SourceSelector({ converters, selectedId, onSelect }: SourceSelec
                             role="tab"
                             aria-selected={active}
                             onClick={() => setCategory(cat)}
-                            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition ${
                                 active
-                                    ? "border-brand bg-primary text-primary-foreground shadow-xs"
-                                    : "border-border bg-card text-muted-foreground hover:border-brand/50 hover:text-foreground"
+                                    ? "border-primary bg-primary font-semibold text-primary-foreground shadow-sm shadow-brand/20"
+                                    : "border-border bg-card font-medium text-foreground/80 hover:border-border-strong hover:bg-card-hover hover:text-foreground"
                             }`}
                         >
                             {meta && (
@@ -97,7 +96,7 @@ export function SourceSelector({ converters, selectedId, onSelect }: SourceSelec
                                 />
                             )}
                             <span>{meta ? meta.label : "All"}</span>
-                            <span className={`tabular-nums text-[11px] ${active ? "opacity-85" : "opacity-65"}`}>
+                            <span className={`tabular-nums text-[11px] ${active ? "opacity-80" : "text-muted-foreground"}`}>
                                 {count}
                             </span>
                         </button>
@@ -106,7 +105,7 @@ export function SourceSelector({ converters, selectedId, onSelect }: SourceSelec
             </div>
 
             {/* Compact 3-column source grid */}
-            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {visibleConverters.map((converter) => {
                     const isSelected = converter.id === selectedId;
                     const formats = formatAcceptedExtensions(converter.accept);
@@ -117,24 +116,24 @@ export function SourceSelector({ converters, selectedId, onSelect }: SourceSelec
                             type="button"
                             onClick={() => onSelect(converter.id)}
                             aria-pressed={isSelected}
-                            className={`group relative flex cursor-pointer flex-col justify-between gap-2.5 rounded-xl border p-3.5 text-left transition ${
+                            className={`group relative flex cursor-pointer flex-col justify-between gap-3 rounded-xl border p-4 text-left transition ${
                                 isSelected
-                                    ? "border-brand bg-brand/7 shadow-xs ring-1 ring-brand/40"
-                                    : "border-border bg-card hover:border-brand/50 hover:bg-card/80"
+                                    ? "border-brand/80 bg-brand/10 shadow-md shadow-black/20 ring-1 ring-brand/35"
+                                    : "border-border bg-card hover:border-border-strong hover:bg-card-hover"
                             }`}
                         >
                             <div className="space-y-1.5">
                                 <div className="flex items-center justify-between gap-2">
-                                    <span className="flex items-center gap-1.5 text-sm font-semibold tracking-tight">
+                                    <span className="flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground">
                                         {converter.name}
                                         {isSelected && (
-                                            <span className="inline-flex size-4 items-center justify-center rounded-full bg-brand text-white">
+                                            <span className="inline-flex size-4 items-center justify-center rounded-full bg-brand text-primary-foreground">
                                                 <Check className="size-2.5 stroke-[3]"/>
                                             </span>
                                         )}
                                     </span>
                                     {formats && (
-                                        <span className="rounded-md bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                                        <span className="rounded-md border border-border/80 bg-background/70 px-1.5 py-0.5 font-mono text-[10.5px] text-foreground/75">
                                             {formats}
                                         </span>
                                     )}
@@ -144,13 +143,13 @@ export function SourceSelector({ converters, selectedId, onSelect }: SourceSelec
                                 </p>
                             </div>
 
-                            <div className="flex flex-wrap gap-1 pt-0.5">
+                            <div className="flex flex-wrap gap-1.5 pt-0.5">
                                 {converter.supportedMediaTypes.map((type) => {
                                     const meta = MEDIA_TYPE_META[type];
                                     return (
                                         <span
                                             key={type}
-                                            className="inline-flex items-center gap-1 rounded-full border border-border/80 bg-background/80 px-2 py-0.5 text-[10px] font-medium text-foreground/85"
+                                            className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-background/70 px-2 py-0.5 text-[10.5px] font-medium text-foreground/90"
                                         >
                                             <span
                                                 className="size-1.5 rounded-full"
