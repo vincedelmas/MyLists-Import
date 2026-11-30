@@ -76,18 +76,6 @@ export const storyGraphConverter: ConverterDefinition = {
                     continue;
                 }
 
-                const status = mapStoryGraphStatus(values["Read Status"]);
-                if (!status) {
-                    issues.push({
-                        file: file.name,
-                        row: rowNumber,
-                        title: title || isbn,
-                        severity: "skipped",
-                        reason: `Unrecognized StoryGraph Read Status "${values["Read Status"]}".`,
-                    });
-                    continue;
-                }
-
                 const rating = parseFiveStarRating(values["Star Rating"], { allowZeroAsUnrated: true, step: 0.25 });
                 if (rating === "invalid") {
                     issues.push({
@@ -102,6 +90,22 @@ export const storyGraphConverter: ConverterDefinition = {
 
                 const rawReadCount = Number(values["Read Count"]?.trim() || "0");
                 const readCount = Number.isInteger(rawReadCount) && rawReadCount > 0 ? rawReadCount : 0;
+
+                const rawStatus = values["Read Status"]?.trim() ?? "";
+                const status = mapStoryGraphStatus(rawStatus)
+                    ?? (!rawStatus && (readCount > 0 || rating !== null) ? Status.COMPLETED : null);
+                if (!status) {
+                    issues.push({
+                        file: file.name,
+                        row: rowNumber,
+                        title: title || isbn,
+                        severity: "skipped",
+                        reason: rawStatus
+                            ? `Unrecognized StoryGraph Read Status "${rawStatus}".`
+                            : "Book has no Read Status (e.g. owned-only entry).",
+                    });
+                    continue;
+                }
                 const redo = status === Status.COMPLETED && readCount > 1
                     ? Math.min(readCount - 1, REDO_MAX)
                     : undefined;

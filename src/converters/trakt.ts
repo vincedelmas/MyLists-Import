@@ -23,6 +23,7 @@ interface TraktIds {
 interface TraktMediaObj {
     title?: string | null;
     year?: number | string | null;
+    aired_episodes?: number | null;
     ids?: TraktIds | null;
 }
 
@@ -43,6 +44,7 @@ interface TraktEntry {
     play_count?: number;
     rating?: number;
     notes?: string | null;
+    comment?: string | { comment?: string | null } | null;
     section?: string;
     movie?: TraktMediaObj | null;
     show?: TraktMediaObj | null;
@@ -58,7 +60,8 @@ type TraktFileKind =
     | "watchlist"
     | "history"
     | "playback"
-    | "hidden";
+    | "hidden"
+    | "comments";
 
 interface MovieDraft {
     key: string;
@@ -78,7 +81,9 @@ interface ShowDraft {
     year?: string;
     tmdbId?: string;
     imdbId?: string;
+    airedEpisodes?: number;
     status: typeof Status.COMPLETED | typeof Status.IN_PROGRESS | typeof Status.DROPPED | typeof Status.PLANNED;
+    explicitStatus: boolean;
     watched: boolean;
     rating?: number;
     comment?: string;
@@ -136,6 +141,7 @@ const classifyTraktFile = (file: InputFile): TraktFileKind | null => {
     if (base.includes("history") || path.includes("history/")) return "history";
     if (base.startsWith("playback") || path.includes("playback/")) return "playback";
     if (base.startsWith("hidden") || path.includes("hidden/")) return "hidden";
+    if (base.startsWith("comments") || path.includes("comments/")) return "comments";
     return null;
 };
 
@@ -183,6 +189,7 @@ export const traktConverter: ConverterDefinition = {
             history: [],
             playback: [],
             hidden: [],
+            comments: [],
         };
 
         const filesUsed: string[] = [];
@@ -253,6 +260,9 @@ export const traktConverter: ConverterDefinition = {
             const imdbId = validImdbId(obj.ids?.imdb);
             const title = obj.title?.trim() || undefined;
             const year = extractYear(obj.year);
+            const airedEpisodes = typeof obj.aired_episodes === "number" && Number.isInteger(obj.aired_episodes) && obj.aired_episodes > 0
+                ? obj.aired_episodes
+                : undefined;
 
             if (existing) {
                 if (existing.status === Status.PLANNED && status !== Status.PLANNED) {
@@ -262,6 +272,7 @@ export const traktConverter: ConverterDefinition = {
                 if (!existing.imdbId && imdbId) existing.imdbId = imdbId;
                 if (!existing.title && title) existing.title = title;
                 if (!existing.year && year) existing.year = year;
+                if (!existing.airedEpisodes && airedEpisodes) existing.airedEpisodes = airedEpisodes;
                 return existing;
             }
 
@@ -271,7 +282,9 @@ export const traktConverter: ConverterDefinition = {
                 year,
                 tmdbId,
                 imdbId,
+                airedEpisodes,
                 status,
+                explicitStatus: false,
                 watched: status !== Status.PLANNED,
                 seasonRedos: new Map(),
                 seasonRatings: new Map(),
@@ -332,7 +345,7 @@ export const traktConverter: ConverterDefinition = {
         const hasWatchedShows = grouped["watched-shows"].length > 0;
         if (!hasWatchedMovies || !hasWatchedShows) {
             const historyMoviePlays = new Map<string, number>();
-            const historyShowEpisodes = new Map<string, Set<string>>();
+            const historyShowSeasonPlays = new Map<string, Map<number, Map<number, number>>>();
 
             for (const { file, entries } of grouped.history) {
                 entries.forEach((entry, idx) => {
@@ -349,9 +362,11 @@ export const traktConverter: ConverterDefinition = {
                         const e = entry.episode?.number;
                         if (Number.isInteger(s) && (s ?? 0) >= 1 && Number.isInteger(e) && (e ?? 0) >= 1) {
                             draft.watchedSeasons.add(s!);
-                            const set = historyShowEpisodes.get(draft.key) ?? new Set<string>();
-                            set.add(`${s}:${e}`);
-                            historyShowEpisodes.set(draft.key, set);
+                            const bySeason = historyShowSeasonPlays.get(draft.key) ?? new Map<number, Map<number, number>>();
+                            const byEp = bySeason.get(s!) ?? new Map<number, number>();
+                            byEp.set(e!, (byEp.get(e!) ?? 0) + 1);
+                            bySeason.set(s!, byEp);
+                            historyShowSeasonPlays.set(draft.key, bySeason);
                         }
                     }
                 });
@@ -361,9 +376,18 @@ export const traktConverter: ConverterDefinition = {
                 const draft = movies.get(key);
                 if (draft && plays > 1) draft.redo = Math.min(plays - 1, REDO_MAX);
             }
-            for (const [key, epSet] of historyShowEpisodes) {
+            for (const [key, bySeason] of historyShowSeasonPlays) {
                 const draft = shows.get(key);
-                if (draft && epSet.size > 0) draft.firstWatchProgress = Math.min(epSet.size, PROGRESS_MAX);
+                if (!draft) continue;
+                let uniqueEpisodes = 0;
+                for (const [seasonNum, byEp] of bySeason) {
+                    uniqueEpisodes += byEp.size;
+                    const minPlays = Math.min(...byEp.values());
+                    if (minPlays > 1) {
+                        draft.seasonRedos.set(seasonNum, Math.min(minPlays - 1, REDO_MAX));
+                    }
+                }
+                if (uniqueEpisodes > 0) draft.firstWatchProgress = Math.min(uniqueEpisodes, PROGRESS_MAX);
             }
         }
 
@@ -414,7 +438,10 @@ export const traktConverter: ConverterDefinition = {
             entries.forEach((entry, idx) => {
                 if (entry.show) {
                     const draft = upsertShow(entry.show, Status.IN_PROGRESS, file.name, idx);
-                    if (draft) draft.status = Status.IN_PROGRESS;
+                    if (draft) {
+                        draft.status = Status.IN_PROGRESS;
+                        draft.explicitStatus = true;
+                    }
                 }
             });
         }
@@ -425,7 +452,56 @@ export const traktConverter: ConverterDefinition = {
                 if (!entry.show) return;
                 if (entry.section && entry.section !== "progress_watched") return;
                 const draft = upsertShow(entry.show, Status.DROPPED, file.name, idx);
-                if (draft) draft.status = Status.DROPPED;
+                if (draft) {
+                    draft.status = Status.DROPPED;
+                    draft.explicitStatus = true;
+                }
+            });
+        }
+
+        // 7. comments (*.json) — attach written Trakt reviews to matching movies & shows
+        for (const { file, entries } of grouped.comments) {
+            entries.forEach((entry, idx) => {
+                const rawText = typeof entry.comment === "string"
+                    ? entry.comment
+                    : entry.comment && typeof entry.comment === "object"
+                        ? entry.comment.comment
+                        : undefined;
+                const { value: text, truncated } = capComment(rawText);
+                if (!text) return;
+
+                if (entry.movie && (entry.type === "movie" || !entry.show)) {
+                    const key = mediaKey("movie", entry.movie);
+                    const draft = key ? movies.get(key) : undefined;
+                    if (draft && !draft.comment) {
+                        draft.comment = text;
+                        if (truncated) {
+                            issues.push({
+                                file: file.name,
+                                row: idx + 1,
+                                title: draft.title,
+                                severity: "warning",
+                                reason: "Comment exceeded 5,000 characters and was trimmed to fit MyLists.",
+                            });
+                        }
+                    }
+                }
+                else if (entry.show && entry.type !== "season" && entry.type !== "episode") {
+                    const key = mediaKey("show", entry.show);
+                    const draft = key ? shows.get(key) : undefined;
+                    if (draft && !draft.comment) {
+                        draft.comment = text;
+                        if (truncated) {
+                            issues.push({
+                                file: file.name,
+                                row: idx + 1,
+                                title: draft.title,
+                                severity: "warning",
+                                reason: "Comment exceeded 5,000 characters and was trimmed to fit MyLists.",
+                            });
+                        }
+                    }
+                }
             });
         }
 
@@ -490,6 +566,15 @@ export const traktConverter: ConverterDefinition = {
         }
 
         for (const draft of shows.values()) {
+            // If Trakt reports aired_episodes and the user hasn't watched all of them yet, mark In Progress.
+            const resolvedStatus = !draft.explicitStatus
+                && draft.status === Status.COMPLETED
+                && draft.firstWatchProgress !== undefined
+                && draft.airedEpisodes !== undefined
+                && draft.firstWatchProgress < draft.airedEpisodes
+                ? Status.IN_PROGRESS
+                : draft.status;
+
             const hasSeasonDetails = draft.seasonRatings.size > 0 || draft.seasonRedos.size > 0;
             let seasons: { season: number; redo: number; rating: number | null }[] | undefined;
 
@@ -514,7 +599,7 @@ export const traktConverter: ConverterDefinition = {
                 externalApiSource: draft.tmdbId ? ApiProviderType.TMDB : undefined,
                 externalApiId: draft.tmdbId,
                 imdbId: draft.imdbId,
-                status: draft.status,
+                status: resolvedStatus,
                 rating: draft.rating,
                 comment: draft.comment,
                 firstWatchProgress: draft.firstWatchProgress,

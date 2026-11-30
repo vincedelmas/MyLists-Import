@@ -78,6 +78,25 @@ describe("imdbConverter", () => {
         ]);
     });
 
+    it("preserves Your Rating on single-file IMDb list/watchlist CSVs and upgrades unrated duplicates", () => {
+        const listCsv = [
+            "Position,Const,Created,Modified,Description,Title,Original Title,URL,Title Type,IMDb Rating,Runtime (mins),Year,Genres,Num Votes,Release Date,Directors,Your Rating,Date Rated",
+            "1,tt0468569,2023-07-10,2024-02-02,,The Dark Knight,The Dark Knight,https://www.imdb.com/title/tt0468569/,Movie,9,152,2008,Action,3041074,2008-07-18,Christopher Nolan,,",
+            "2,tt0468569,2023-07-09,2024-02-01,,The Dark Knight,The Dark Knight,https://www.imdb.com/title/tt0468569/,Movie,9,152,2008,Action,3041074,2008-07-18,Christopher Nolan,8,2025-02-02",
+            "3,tt0944947,2023-07-12,2024-02-04,,Game of Thrones,Game of Thrones,https://www.imdb.com/title/tt0944947/,TV Series,9.2,60,2011,Drama,2452496,2011-04-17,,,",
+        ].join("\n");
+
+        const result = runConverter(imdbConverter, [
+            { name: "list.csv", path: "list.csv", content: listCsv },
+        ]);
+
+        expect(result.issues).toEqual([]);
+        expect(result.items).toEqual([
+            { mediaType: MediaType.MOVIES, imdbId: "tt0468569", mediaName: "The Dark Knight", releaseDate: "2008", status: Status.COMPLETED, rating: 8 },
+            { mediaType: "tv", imdbId: "tt0944947", mediaName: "Game of Thrones", releaseDate: "2011", status: Status.PLANNED },
+        ]);
+    });
+
     it("rejects non-IMDb CSV headers cleanly", () => {
         expect(() => runConverter(imdbConverter, [
             { name: "random.csv", path: "random.csv", content: "Foo,Bar\n1,2" },

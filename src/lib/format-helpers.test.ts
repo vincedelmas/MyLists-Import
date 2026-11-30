@@ -46,5 +46,7 @@ describe("format-helpers", () => {
         expect(mapGamePlatform("Nintendo Switch")).toBe(GamesPlatformsEnum.NINTENDO_SWITCH);
         expect(mapGamePlatform("Xbox Series X|S")).toBe(GamesPlatformsEnum.XBOX_SERIES);
         expect(mapGamePlatform("Steam Deck")).toBe(GamesPlatformsEnum.PC);
+        expect(mapGamePlatform("PC (Microsoft Windows)")).toBe(GamesPlatformsEnum.PC);
+        expect(mapGamePlatform("Microsoft Windows Phone 8")).toBe(GamesPlatformsEnum.WINDOWS_PHONE);
     });
 });

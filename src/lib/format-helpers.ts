@@ -134,6 +134,7 @@ const PLATFORM_EXACT_MAP = new Map<string, GamesPlatform>(
 );
 
 const PLATFORM_ALIASES: [RegExp, GamesPlatform][] = [
+    [/\bwindows\s*phone\b/i, GamesPlatformsEnum.WINDOWS_PHONE],
     [/\b(pc|windows|mac|macos|os x|linux|steam|steam deck|gog|epic|browser|web)\b/i, GamesPlatformsEnum.PC],
     [/\bdos\b|ms-dos/i, GamesPlatformsEnum.DOS],
     [/\b(ps5|playstation\s*5)\b/i, GamesPlatformsEnum.PLAYSTATION_5],

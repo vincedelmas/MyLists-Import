@@ -129,10 +129,8 @@ export const imdbConverter: ConverterDefinition = {
                     continue;
                 }
 
-                if (seen.has(imdbId)) continue;
-
                 let rating: number | undefined;
-                if (kind === "ratings") {
+                if ("Your Rating" in values) {
                     const parsedRating = parseImdbRating(values["Your Rating"]);
                     if (parsedRating === "invalid") {
                         issues.push({
@@ -147,7 +145,17 @@ export const imdbConverter: ConverterDefinition = {
                     rating = parsedRating ?? undefined;
                 }
 
-                const status = kind === "ratings" ? Status.COMPLETED : Status.PLANNED;
+                const status = kind === "ratings" || rating !== undefined ? Status.COMPLETED : Status.PLANNED;
+                const existing = seen.get(imdbId);
+                if (existing) {
+                    // If an earlier duplicate row was unrated Planned and this row is rated Completed, upgrade it.
+                    if (existing.status === Status.PLANNED && status === Status.COMPLETED) {
+                        existing.status = Status.COMPLETED;
+                        if (rating !== undefined) existing.rating = rating;
+                    }
+                    continue;
+                }
+
                 const releaseDate = rawYear || undefined;
                 const { value: comment, truncated } = capComment(values.Description);
                 if (truncated) {

@@ -180,4 +180,38 @@ describe("traktConverter", () => {
             },
         ]);
     });
+
+    it("uses aired_episodes to mark partially watched shows In Progress and attaches comments-*.json", () => {
+        const result = runConverter(traktConverter, [
+            {
+                name: "watched-history.json",
+                path: "watched-history.json",
+                content: JSON.stringify([
+                    { type: "episode", show: { title: "Breaking Bad", year: 2008, aired_episodes: 62, ids: { tmdb: 1396 } }, episode: { season: 1, number: 1 } },
+                    { type: "episode", show: { title: "Breaking Bad", year: 2008, aired_episodes: 62, ids: { tmdb: 1396 } }, episode: { season: 1, number: 2 } },
+                ]),
+            },
+            {
+                name: "comments-shows.json",
+                path: "comments-shows.json",
+                content: JSON.stringify([
+                    { type: "show", comment: { comment: "Incredible writing." }, show: { title: "Breaking Bad", ids: { tmdb: 1396 } } },
+                ]),
+            },
+        ]);
+
+        expect(result.issues).toEqual([]);
+        expect(result.items).toEqual([
+            {
+                mediaType: "tv",
+                mediaName: "Breaking Bad",
+                releaseDate: "2008",
+                externalApiSource: ApiProviderType.TMDB,
+                externalApiId: "1396",
+                status: Status.IN_PROGRESS,
+                comment: "Incredible writing.",
+                firstWatchProgress: 2,
+            },
+        ]);
+    });
 });

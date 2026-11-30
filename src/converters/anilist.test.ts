@@ -160,4 +160,59 @@ describe("aniListConverter", () => {
             },
         ]);
     });
+
+    it("supports aliased combined GraphQL exports ({ data: { anime: { lists }, manga: { lists } } })", () => {
+        const aliased = {
+            data: {
+                anime: {
+                    lists: [
+                        {
+                            isCustomList: false,
+                            entries: [
+                                {
+                                    status: "PLANNING",
+                                    score: 7,
+                                    progress: 0,
+                                    repeat: 0,
+                                    media: { idMal: 44511, title: { userPreferred: "Chainsaw Man" } },
+                                },
+                            ],
+                        },
+                    ],
+                },
+                manga: {
+                    lists: [
+                        {
+                            isCustomList: false,
+                            entries: [
+                                {
+                                    status: "COMPLETED",
+                                    score: 9,
+                                    progress: 100,
+                                    repeat: 0,
+                                    media: { idMal: 2, title: { userPreferred: "Berserk" } },
+                                },
+                            ],
+                        },
+                    ],
+                },
+            },
+        };
+
+        const result = runConverter(aniListConverter, [
+            { name: "import_anilist.json", path: "import_anilist.json", content: JSON.stringify(aliased) },
+        ]);
+
+        expect(result.issues).toEqual([]);
+        expect(result.countsByMediaType).toEqual({ [MediaType.ANIME]: 1, [MediaType.MANGA]: 1 });
+        expect(result.items.find(i => i.mediaType === MediaType.MANGA)).toEqual({
+            mediaType: MediaType.MANGA,
+            mediaName: "Berserk",
+            externalApiSource: ApiProviderType.MANGA,
+            externalApiId: "2",
+            status: Status.COMPLETED,
+            rating: 9,
+            currentChapter: 100,
+        });
+    });
 });

@@ -84,6 +84,53 @@ const readAniListYear = (media: AniListMediaObject | null | undefined): string |
 };
 
 
+const collectFromListsContainer = (
+    container: unknown,
+    defaultType?: "ANIME" | "MANGA",
+): AniListRawEntry[] | null => {
+    if (Array.isArray(container)) {
+        return container
+            .filter((x): x is AniListRawEntry => Boolean(x && typeof x === "object"))
+            .map(item => (defaultType && !item.type && !item.media?.type ? { ...item, type: defaultType } : item));
+    }
+    if (!container || typeof container !== "object") return null;
+    const obj = container as Record<string, unknown>;
+
+    if (Array.isArray(obj.lists)) {
+        const lists = obj.lists as unknown[];
+        const hasGroupedEntries = lists.some(l => Boolean(l && typeof l === "object" && Array.isArray((l as Record<string, unknown>).entries)));
+        if (hasGroupedEntries) {
+            const entries: AniListRawEntry[] = [];
+            for (const rawList of lists) {
+                if (!rawList || typeof rawList !== "object") continue;
+                const list = rawList as Record<string, unknown>;
+                if (list.isCustomList === true) continue;
+                if (Array.isArray(list.entries)) {
+                    for (const item of list.entries) {
+                        if (item && typeof item === "object") {
+                            const typed = item as AniListRawEntry;
+                            entries.push(defaultType && !typed.type && !typed.media?.type ? { ...typed, type: defaultType } : typed);
+                        }
+                    }
+                }
+            }
+            return entries;
+        }
+        return lists
+            .filter((x): x is AniListRawEntry => Boolean(x && typeof x === "object"))
+            .map(item => (defaultType && !item.type && !item.media?.type ? { ...item, type: defaultType } : item));
+    }
+
+    if (Array.isArray(obj.entries)) {
+        return (obj.entries as unknown[])
+            .filter((x): x is AniListRawEntry => Boolean(x && typeof x === "object"))
+            .map(item => (defaultType && !item.type && !item.media?.type ? { ...item, type: defaultType } : item));
+    }
+
+    return null;
+};
+
+
 const extractEntriesFromJson = (
     parsed: unknown,
     fileName: string,
@@ -105,7 +152,7 @@ const extractEntriesFromJson = (
         ?? root
     ) as Record<string, unknown>;
 
-    const userObj = (collection.user ?? root.user) as Record<string, unknown> | undefined;
+    const userObj = (collection.user ?? data?.User ?? root.user) as Record<string, unknown> | undefined;
     const mediaListOptions = userObj?.mediaListOptions as Record<string, unknown> | undefined;
     const scoreFormat = typeof mediaListOptions?.scoreFormat === "string"
         ? mediaListOptions.scoreFormat
@@ -113,53 +160,21 @@ const extractEntriesFromJson = (
             ? root.scoreFormat
             : undefined;
 
-    // MediaListCollection shape: { lists: [{ entries: [...] }] }
-    if (Array.isArray(collection.lists)) {
-        const lists = collection.lists as unknown[];
-        // Distinguish MediaListGroup[] ({ entries: [...] }) from flat GDPR lists ([{ media_id, status, ... }])
-        const hasGroupedEntries = lists.some(l => Boolean(l && typeof l === "object" && Array.isArray((l as Record<string, unknown>).entries)));
-        if (hasGroupedEntries) {
-            const entries: AniListRawEntry[] = [];
-            for (const rawList of lists) {
-                if (!rawList || typeof rawList !== "object") continue;
-                const list = rawList as Record<string, unknown>;
-                if (list.isCustomList === true) continue;
-                if (Array.isArray(list.entries)) {
-                    for (const item of list.entries) {
-                        if (item && typeof item === "object") entries.push(item as AniListRawEntry);
-                    }
-                }
-            }
-            return { entries, scoreFormat };
-        }
-        return {
-            entries: lists.filter((x): x is AniListRawEntry => Boolean(x && typeof x === "object")),
-            scoreFormat,
-        };
+    // 1. Standard MediaListCollection / flat lists / entries
+    const direct = collectFromListsContainer(collection);
+    if (direct !== null) {
+        return { entries: direct, scoreFormat };
     }
 
-    // Direct entries array: { entries: [...] }
-    if (Array.isArray(collection.entries)) {
+    // 2. Aliased GraphQL queries ({ data: { anime: { lists }, manga: { lists } } }) or separate anime/manga arrays
+    const scope = data ?? root;
+    const animeBucket = collectFromListsContainer(scope.anime, "ANIME");
+    const mangaBucket = collectFromListsContainer(scope.manga, "MANGA");
+    if (animeBucket !== null || mangaBucket !== null) {
         return {
-            entries: (collection.entries as unknown[]).filter((x): x is AniListRawEntry => Boolean(x && typeof x === "object")),
+            entries: [...(animeBucket ?? []), ...(mangaBucket ?? [])],
             scoreFormat,
         };
-    }
-
-    // Separate anime / manga arrays (some GDPR / third-party JSON backups)
-    const combined: AniListRawEntry[] = [];
-    if (Array.isArray(root.anime)) {
-        for (const item of root.anime) {
-            if (item && typeof item === "object") combined.push({ ...(item as AniListRawEntry), type: "ANIME" });
-        }
-    }
-    if (Array.isArray(root.manga)) {
-        for (const item of root.manga) {
-            if (item && typeof item === "object") combined.push({ ...(item as AniListRawEntry), type: "MANGA" });
-        }
-    }
-    if (combined.length > 0) {
-        return { entries: combined, scoreFormat };
     }
 
     throw new Error(

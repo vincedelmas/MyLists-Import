@@ -173,6 +173,7 @@ export const steamConverter: ConverterDefinition = {
                 const appIdCol = byLower.get("appid") ?? byLower.get("app_id") ?? byLower.get("steam_appid") ?? byLower.get("steam app id");
                 const nameCol = byLower.get("name") ?? byLower.get("title") ?? byLower.get("game");
                 const playtimeCol = byLower.get("playtime_forever") ?? byLower.get("playtime_minutes") ?? byLower.get("playtime");
+                const playtimeHoursCol = !playtimeCol ? (byLower.get("playtime_hours") ?? byLower.get("hours")) : undefined;
                 const unlockedCol = byLower.get("achievements_unlocked") ?? byLower.get("achievements unlocked");
                 const totalCol = byLower.get("achievements_total") ?? byLower.get("achievements total");
                 const platformCol = byLower.get("platform");
@@ -183,10 +184,17 @@ export const steamConverter: ConverterDefinition = {
 
                 filesUsed.push(file.name);
                 for (const { rowNumber, values } of parsed.rows) {
+                    const hoursVal = playtimeHoursCol ? Number(values[playtimeHoursCol]?.trim() || "") : Number.NaN;
+                    const minutesVal = playtimeCol
+                        ? values[playtimeCol]
+                        : Number.isFinite(hoursVal) && hoursVal > 0
+                            ? Math.round(hoursVal * 60)
+                            : undefined;
+
                     ingestRow({
                         appid: appIdCol ? values[appIdCol] : undefined,
                         name: nameCol ? values[nameCol] : undefined,
-                        playtime_forever: playtimeCol ? values[playtimeCol] : undefined,
+                        playtime_forever: minutesVal,
                         achievements_unlocked: unlockedCol ? values[unlockedCol] : undefined,
                         achievements_total: totalCol ? values[totalCol] : undefined,
                     }, file.name, rowNumber, platformCol ? values[platformCol] : undefined);

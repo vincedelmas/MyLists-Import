@@ -71,22 +71,22 @@ const parsePositiveInt = (raw: string | undefined): number | undefined => {
 
 const mapMalAnimeStatus = (raw: string | undefined): AnimeStatus | null => {
     const normalized = (raw ?? "").trim().toLowerCase();
-    if (normalized === "watching") return Status.IN_PROGRESS;
-    if (normalized === "completed") return Status.COMPLETED;
-    if (normalized === "on-hold" || normalized === "on hold") return Status.ON_HOLD;
-    if (normalized === "dropped") return Status.DROPPED;
-    if (normalized === "plan to watch") return Status.PLANNED;
+    if (normalized === "watching" || normalized === "1") return Status.IN_PROGRESS;
+    if (normalized === "completed" || normalized === "2") return Status.COMPLETED;
+    if (normalized === "on-hold" || normalized === "on hold" || normalized === "3") return Status.ON_HOLD;
+    if (normalized === "dropped" || normalized === "4") return Status.DROPPED;
+    if (normalized === "plan to watch" || normalized === "6") return Status.PLANNED;
     return null;
 };
 
 
 const mapMalMangaStatus = (raw: string | undefined): MangaStatus | null => {
     const normalized = (raw ?? "").trim().toLowerCase();
-    if (normalized === "reading") return Status.IN_PROGRESS;
-    if (normalized === "completed") return Status.COMPLETED;
-    if (normalized === "on-hold" || normalized === "on hold") return Status.ON_HOLD;
-    if (normalized === "dropped") return Status.DROPPED;
-    if (normalized === "plan to read") return Status.PLANNED;
+    if (normalized === "reading" || normalized === "1") return Status.IN_PROGRESS;
+    if (normalized === "completed" || normalized === "2") return Status.COMPLETED;
+    if (normalized === "on-hold" || normalized === "on hold" || normalized === "3") return Status.ON_HOLD;
+    if (normalized === "dropped" || normalized === "4") return Status.DROPPED;
+    if (normalized === "plan to read" || normalized === "6") return Status.PLANNED;
     return null;
 };
 
