@@ -76,7 +76,7 @@ const parseHltbRating = (raw: string | undefined): number | null | "invalid" => 
 
 
 const mapHltbStatus = (values: Record<string, string>, cols: Map<string, string>): GameStatus => {
-    const statusCol = cols.get("status") ?? cols.get("list") ?? cols.get("playthrough");
+    const statusCol = cols.get("status") ?? cols.get("list");
     const explicit = statusCol ? (values[statusCol]?.trim().toLowerCase() ?? "") : "";
 
     if (explicit) {
@@ -88,7 +88,7 @@ const mapHltbStatus = (values: Record<string, string>, cols: Map<string, string>
     }
 
     const playingCol = cols.get("playing");
-    const completedCol = cols.get("completed") ?? cols.get("replays");
+    const completedCol = cols.get("completed") ?? cols.get("replay") ?? cols.get("replays");
     const retiredCol = cols.get("retired");
     const backlogCol = cols.get("backlog");
 
@@ -154,14 +154,21 @@ export const howLongToBeatConverter: ConverterDefinition = {
             filesUsed.push(file.name);
 
             const platformCol = cols.get("platform") ?? cols.get("platforms");
-            const scoreCol = cols.get("review score") ?? cols.get("score") ?? cols.get("rating");
-            const notesCol = cols.get("review notes") ?? cols.get("notes") ?? cols.get("review");
+            // Official HLTB CSV puts numeric 0-100 score in "Review" and text in "Review Notes" / "General Notes".
+            const scoreCol = cols.get("review score") ?? cols.get("review") ?? cols.get("score") ?? cols.get("rating");
+            const notesCols = [
+                cols.get("review notes"),
+                cols.get("general notes"),
+                cols.get("retired notes"),
+                cols.get("notes"),
+            ].filter((c): c is string => Boolean(c));
             const playtimeCols = [
                 cols.get("completionist"),
                 cols.get("main + extras"),
                 cols.get("main + sides"),
                 cols.get("main + extra"),
                 cols.get("main story"),
+                cols.get("progress"),
                 cols.get("playtime"),
             ].filter((c): c is string => Boolean(c));
 
@@ -192,7 +199,8 @@ export const howLongToBeatConverter: ConverterDefinition = {
                     .filter((m): m is number => m !== undefined);
                 const playtime = durations.length > 0 ? Math.max(...durations) : undefined;
 
-                const { value: comment, truncated } = capComment(notesCol ? values[notesCol] : undefined);
+                const rawNote = notesCols.map(c => values[c]?.trim()).find(Boolean);
+                const { value: comment, truncated } = capComment(rawNote);
                 if (truncated) {
                     issues.push({
                         file: file.name,

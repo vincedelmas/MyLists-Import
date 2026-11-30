@@ -132,8 +132,8 @@ const classifyTraktFile = (file: InputFile): TraktFileKind | null => {
     if (base.startsWith("watched-movies") || path.endsWith("watched/movies.json")) return "watched-movies";
     if (base.startsWith("watched-shows") || path.endsWith("watched/shows.json")) return "watched-shows";
     if (base.startsWith("ratings") || path.includes("ratings/")) return "ratings";
-    if (base.startsWith("watchlist") || path.includes("watchlist/")) return "watchlist";
-    if (base.startsWith("history") || path.includes("history/")) return "history";
+    if (base.includes("watchlist") || path.includes("watchlist/")) return "watchlist";
+    if (base.includes("history") || path.includes("history/")) return "history";
     if (base.startsWith("playback") || path.includes("playback/")) return "playback";
     if (base.startsWith("hidden") || path.includes("hidden/")) return "hidden";
     return null;

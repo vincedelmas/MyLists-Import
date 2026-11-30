@@ -8,9 +8,11 @@ and JSON export happen directly in your browser.
 
 ## Supported Sources
 
+- **Yamtrack** (`.csv`) — All 6 media types (`movies`, `tv` + season ratings, `anime`, `manga`, `games`, `books`) with exact TMDB, IGDB, MAL, and Google Books IDs.
 - **Letterboxd** (`.zip` / `.csv`) — Movies, ratings, watched, watchlist, likes/favorites, diary rewatches, and latest reviews.
 - **IMDb** (`.csv`) — Ratings and/or watchlist CSVs with IMDb `tt…` IDs for movies, auto-routed TV (`series`/`anime`), and games.
 - **Trakt** (`.zip` / `.json`) — GDPR data export with exact TMDB & IMDb IDs, episode progress, season ratings/rewatches, playback, hidden shows, and watchlists.
+- **Simkl** (`.csv` / `.json` / `.zip`) — Movies, TV shows, and Anime with exact TMDB, IMDb, and MAL IDs, watched episode counts, ratings, and memos.
 - **Goodreads** (`.csv`) — Books with unwrapped ISBN-10/13, exclusive shelves, ratings, re-reads, favorites, and plain-text reviews.
 - **The StoryGraph** (`.csv`) — Books with ISBNs, quarter-star ratings (lossless on MyLists's 0.5–10 scale), statuses, re-reads, and reviews.
 - **Steam** (`.json` / `.csv`) — PC games with exact `steamAppId`, playtime in minutes, and optional achievements.

@@ -56,4 +56,28 @@ describe("howLongToBeatConverter", () => {
             },
         ]);
     });
+
+    it("parses official 33-column HLTB exports where Review holds the numeric score and Progress holds HH:MM:SS", () => {
+        const csv = [
+            '"Title","Platform","Playing","Backlog","Replay","Completed","Retired","Retired Notes","Playthrough","Progress","Main Story","General Notes","Review","Review Notes"',
+            '"Resident Evil 7: Biohazard","PC","","","","X","","","First-Play","3:00:00","3:00:00","Great atmosphere.","70",""',
+        ].join("\n");
+
+        const result = runConverter(howLongToBeatConverter, [
+            { name: "hltb_official.csv", path: "hltb_official.csv", content: csv },
+        ]);
+
+        expect(result.issues).toEqual([]);
+        expect(result.items).toEqual([
+            {
+                mediaType: MediaType.GAMES,
+                mediaName: "Resident Evil 7: Biohazard",
+                platform: GamesPlatformsEnum.PC,
+                status: Status.COMPLETED,
+                rating: 7,
+                playtime: 180,
+                comment: "Great atmosphere.",
+            },
+        ]);
+    });
 });

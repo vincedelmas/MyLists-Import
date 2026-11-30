@@ -5,9 +5,11 @@ import {howLongToBeatConverter} from "@/converters/howlongtobeat";
 import {imdbConverter} from "@/converters/imdb";
 import {letterboxdConverter} from "@/converters/letterboxd";
 import {myAnimeListConverter} from "@/converters/myanimelist";
+import {simklConverter} from "@/converters/simkl";
 import {steamConverter} from "@/converters/steam";
 import {storyGraphConverter} from "@/converters/storygraph";
 import {traktConverter} from "@/converters/trakt";
+import {yamtrackConverter} from "@/converters/yamtrack";
 import type {ConversionIssue, ConversionResult, ConverterDefinition, InputFile} from "@/converters/types";
 import {
     buildMyListsExportFiles,
@@ -20,9 +22,11 @@ import {
 // --- SINGLE SOURCE OF TRUTH: CONVERTER REGISTRY ---------------------------------------
 
 export const CONVERTERS: readonly ConverterDefinition[] = [
+    yamtrackConverter,
     letterboxdConverter,
     imdbConverter,
     traktConverter,
+    simklConverter,
     goodreadsConverter,
     storyGraphConverter,
     steamConverter,

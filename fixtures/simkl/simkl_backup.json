@@ -1,0 +1,87 @@
+{
+  "movies": [
+    {
+      "movie": {
+        "title": "Interstellar",
+        "year": 2014,
+        "ids": {
+          "simkl": 54321,
+          "tmdb": "157336",
+          "imdb": "tt0816692"
+        }
+      },
+      "user_data": {
+        "status": "completed",
+        "rating": 10,
+        "memo": "Unforgettable soundtrack."
+      }
+    },
+    {
+      "title": "Dune: Part Two",
+      "year": 2024,
+      "ids": {
+        "simkl": 88888,
+        "tmdb": "693134",
+        "imdb": "tt15239678"
+      },
+      "status": "plantowatch",
+      "user_rating": null
+    }
+  ],
+  "shows": [
+    {
+      "show": {
+        "title": "Breaking Bad",
+        "year": 2008,
+        "ids": {
+          "simkl": 1234,
+          "tmdb": "1396",
+          "imdb": "tt0903747",
+          "tvdb": "81189"
+        }
+      },
+      "user_data": {
+        "status": "completed",
+        "rating": 10
+      },
+      "watched_episodes_count": 62
+    }
+  ],
+  "anime": [
+    {
+      "title": "Frieren: Beyond Journey's End",
+      "year": 2023,
+      "ids": {
+        "simkl": 1999999,
+        "tmdb": "209867",
+        "imdb": "tt22248376",
+        "mal": 52991
+      },
+      "status": "completed",
+      "user_rating": 10,
+      "watched_episodes_count": 28
+    },
+    {
+      "title": "Boku no Hero Academia",
+      "year": 2016,
+      "ids": {
+        "simkl": 500001,
+        "mal": 31964
+      },
+      "status": "completed",
+      "user_rating": 8,
+      "watched_episodes_count": 13
+    },
+    {
+      "title": "Boku no Hero Academia 2nd Season",
+      "year": 2017,
+      "ids": {
+        "simkl": 500002,
+        "mal": 33486
+      },
+      "status": "watching",
+      "user_rating": 9,
+      "watched_episodes_count": 10
+    }
+  ]
+}
