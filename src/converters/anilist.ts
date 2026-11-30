@@ -36,7 +36,7 @@ interface AniListRawEntry {
     media_id?: number;
     type?: string;
     status?: string;
-    score?: number | null;
+    score?: number | string | null;
     progress?: number | null;
     repeat?: number | null;
     notes?: string | null;
@@ -174,22 +174,28 @@ const detectScale = (entries: AniListRawEntry[], scoreFormat?: string): "100" | 
     if (scoreFormat === "POINT_3") return "3";
     if (scoreFormat === "POINT_10" || scoreFormat === "POINT_10_DECIMAL") return "10";
 
-    const maxScore = entries.reduce((max, e) => (typeof e.score === "number" && e.score > max ? e.score : max), 0);
+    const maxScore = entries.reduce((max, e) => {
+        const n = typeof e.score === "number" ? e.score : typeof e.score === "string" && e.score.trim() !== "" ? Number(e.score) : 0;
+        return Number.isFinite(n) && n > max ? n : max;
+    }, 0);
     return maxScore > 10 ? "100" : "10";
 };
 
 
-const parseAniListScore = (raw: number | null | undefined, scale: "100" | "10" | "5" | "3"): number | null | "invalid" => {
-    if (raw === undefined || raw === null || raw === 0) return null;
-    if (scale === "100") return parseHundredPointRating(raw, { allowZeroAsUnrated: true });
-    if (scale === "5") return parseFiveStarRating(raw, { allowZeroAsUnrated: true });
+const parseAniListScore = (raw: number | string | null | undefined, scale: "100" | "10" | "5" | "3"): number | null | "invalid" => {
+    if (raw === undefined || raw === null || raw === "") return null;
+    const numeric = typeof raw === "number" ? raw : Number(raw.trim());
+    if (!Number.isFinite(numeric)) return "invalid";
+    if (numeric === 0) return null;
+    if (scale === "100") return parseHundredPointRating(numeric, { allowZeroAsUnrated: true });
+    if (scale === "5") return parseFiveStarRating(numeric, { allowZeroAsUnrated: true });
     if (scale === "3") {
-        if (raw === 1) return 3;
-        if (raw === 2) return 6;
-        if (raw === 3) return 9;
+        if (numeric === 1) return 3;
+        if (numeric === 2) return 6;
+        if (numeric === 3) return 9;
         return "invalid";
     }
-    return parseTenPointRating(raw, { allowZeroAsUnrated: true });
+    return parseTenPointRating(numeric, { allowZeroAsUnrated: true });
 };
 
 

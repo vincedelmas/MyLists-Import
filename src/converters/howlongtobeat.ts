@@ -1,6 +1,7 @@
 import {parseCsvRecords} from "@/lib/csv";
 import {
     mapGamePlatform,
+    parseDurationMinutes,
     parseHundredPointRating,
     parseTenPointRating,
 } from "@/lib/format-helpers";
@@ -8,7 +9,6 @@ import type {ConversionIssue, ConverterDefinition} from "@/converters/types";
 import {
     capComment,
     MediaType,
-    PLAYTIME_MAX_MINUTES,
     Status,
     stripUndefined,
     type MyListsImportItem,
@@ -23,40 +23,6 @@ type GameStatus = (typeof Status)[
 const isTruthyFlag = (raw: string | undefined): boolean => {
     const v = raw?.trim().toLowerCase() ?? "";
     return v !== "" && v !== "0" && v !== "false" && v !== "no" && v !== "n" && v !== "-";
-};
-
-
-/** Parse HLTB playtime strings ("12h 30m", "12:30:00", "12.5h", "45m", or decimal hours) into minutes. */
-const parseHltbDurationMinutes = (raw: string | undefined): number | undefined => {
-    const trimmed = raw?.trim();
-    if (!trimmed || trimmed === "--" || trimmed === "-") return undefined;
-
-    // HH:MM:SS or HH:MM
-    const colonMatch = trimmed.match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/);
-    if (colonMatch) {
-        const hours = Number(colonMatch[1]);
-        const mins = Number(colonMatch[2]);
-        const secs = Number(colonMatch[3] ?? 0);
-        const total = Math.round(hours * 60 + mins + secs / 60);
-        return total > 0 ? Math.min(total, PLAYTIME_MAX_MINUTES) : undefined;
-    }
-
-    // "12h 30m", "12h", "45m"
-    const unitMatch = trimmed.match(/^(?:(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?)?\s*(?:(\d+(?:\.\d+)?)\s*m(?:ins?|inutes?)?)?$/i);
-    if (unitMatch && (unitMatch[1] || unitMatch[2])) {
-        const hours = Number(unitMatch[1] ?? 0);
-        const mins = Number(unitMatch[2] ?? 0);
-        const total = Math.round(hours * 60 + mins);
-        return total > 0 ? Math.min(total, PLAYTIME_MAX_MINUTES) : undefined;
-    }
-
-    // Plain numeric hours (e.g. "12.5")
-    const num = Number(trimmed);
-    if (Number.isFinite(num) && num > 0) {
-        return Math.min(Math.round(num * 60), PLAYTIME_MAX_MINUTES);
-    }
-
-    return undefined;
 };
 
 
@@ -156,11 +122,13 @@ export const howLongToBeatConverter: ConverterDefinition = {
             const platformCol = cols.get("platform") ?? cols.get("platforms");
             // Official HLTB CSV puts numeric 0-100 score in "Review" and text in "Review Notes" / "General Notes".
             const scoreCol = cols.get("review score") ?? cols.get("review") ?? cols.get("score") ?? cols.get("rating");
+            const reviewTextCol = scoreCol !== cols.get("review") ? cols.get("review") : undefined;
             const notesCols = [
                 cols.get("review notes"),
                 cols.get("general notes"),
                 cols.get("retired notes"),
                 cols.get("notes"),
+                reviewTextCol,
             ].filter((c): c is string => Boolean(c));
             const playtimeCols = [
                 cols.get("completionist"),
@@ -195,7 +163,7 @@ export const howLongToBeatConverter: ConverterDefinition = {
                 const platform = platformCol ? mapGamePlatform(values[platformCol]) : undefined;
 
                 const durations = playtimeCols
-                    .map(col => parseHltbDurationMinutes(values[col]))
+                    .map(col => parseDurationMinutes(values[col], "hours"))
                     .filter((m): m is number => m !== undefined);
                 const playtime = durations.length > 0 ? Math.max(...durations) : undefined;
 

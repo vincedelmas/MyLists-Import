@@ -380,7 +380,7 @@ export const buildMyListsExportFiles = (
     const maxItems = options.maxItems ?? MAX_IMPORT_ROWS;
     const maxBytes = options.maxBytes ?? MAX_IMPORT_FILE_SIZE;
     const exportedAt = options.exportedAt ?? new Date().toISOString();
-    const safeSource = source.toLowerCase().replace(/[^a-z0-9_-]/g, "") || "mylists";
+    const safeSource = source.toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 50) || "mylists";
 
     const serialize = (chunk: MyListsImportItem[]) => {
         const envelope: MyListsExportEnvelope = {

@@ -156,4 +156,49 @@ describe("myAnimeListConverter", () => {
             },
         ]);
     });
+
+    it("deduplicates overlapping MAL exports without double-counting episodes and preserves <3 in comments", () => {
+        const xml = `<?xml version="1.0" encoding="UTF-8" ?>
+        <myanimelist>
+          <anime>
+            <series_animedb_id>31964</series_animedb_id>
+            <series_title lang="en"><![CDATA[Boku no Hero Academia]]></series_title>
+            <series_type>TV</series_type>
+            <my_watched_episodes>10</my_watched_episodes>
+            <my_score>0</my_score>
+            <my_status>Watching</my_status>
+            <my_times_watched>0</my_times_watched>
+            <my_comments/>
+          </anime>
+          <anime>
+            <series_animedb_id>31964</series_animedb_id>
+            <series_title><![CDATA[Boku no Hero Academia]]></series_title>
+            <series_type>TV</series_type>
+            <my_watched_episodes>13</my_watched_episodes>
+            <my_score>9</my_score>
+            <my_status>Completed</my_status>
+            <my_times_watched>0</my_times_watched>
+            <my_comments><![CDATA[I <3 this show > everything!]]></my_comments>
+          </anime>
+        </myanimelist>`;
+
+        const result = runConverter(myAnimeListConverter, [
+            { name: "animelist.xml", path: "animelist.xml", content: xml },
+        ]);
+
+        expect(result.issues).toEqual([]);
+        expect(result.items).toEqual([
+            {
+                mediaType: MediaType.ANIME,
+                mediaName: "Boku no Hero Academia",
+                externalApiSource: ApiProviderType.TMDB,
+                externalApiId: "65930",
+                status: Status.COMPLETED,
+                rating: 9,
+                comment: "I <3 this show > everything!",
+                firstWatchProgress: 13,
+                seasons: [{ season: 1, redo: 0, rating: 9 }],
+            },
+        ]);
+    });
 });

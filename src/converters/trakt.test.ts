@@ -157,4 +157,27 @@ describe("traktConverter", () => {
             },
         ]);
     });
+
+    it("preserves semantic subfolders when a ZIP only contains ratings/movies.json", () => {
+        const zipBytes = zipSync({
+            "ratings/movies.json": encode([
+                { type: "movie", rating: 9, movie: { title: "Dune", year: 2021, ids: { tmdb: 438631 } } },
+            ]),
+        });
+
+        const result = runConverter(traktConverter, extractTextFilesFromZip(zipBytes));
+
+        expect(result.issues).toEqual([]);
+        expect(result.items).toEqual([
+            {
+                mediaType: MediaType.MOVIES,
+                mediaName: "Dune",
+                releaseDate: "2021",
+                externalApiSource: ApiProviderType.TMDB,
+                externalApiId: "438631",
+                status: Status.COMPLETED,
+                rating: 9,
+            },
+        ]);
+    });
 });

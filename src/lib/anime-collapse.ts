@@ -77,9 +77,43 @@ const mapMovieStatus = (
 };
 
 
+const entryRichness = (entry: AnimeSourceEntry): number => {
+    let score = entry.watchedEpisodes;
+    if (entry.rating !== undefined) score += 1000;
+    if (entry.comment) score += 500;
+    if (entry.status !== Status.PLANNED) score += 200;
+    return score;
+};
+
+
+const deduplicateSourceEntries = (entries: AnimeSourceEntry[]): AnimeSourceEntry[] => {
+    const byId = new Map<string, AnimeSourceEntry>();
+    const unkeyed: AnimeSourceEntry[] = [];
+
+    for (const entry of entries) {
+        const key = entry.malId
+            ? `mal:${entry.malId}`
+            : entry.anilistId
+                ? `anilist:${entry.anilistId}`
+                : null;
+        if (!key) {
+            unkeyed.push(entry);
+            continue;
+        }
+        const existing = byId.get(key);
+        if (!existing || entryRichness(entry) > entryRichness(existing)) {
+            byId.set(key, entry);
+        }
+    }
+
+    return [...byId.values(), ...unkeyed];
+};
+
+
 export const collapseAnimeEntries = (
-    entries: AnimeSourceEntry[],
+    rawEntries: AnimeSourceEntry[],
 ): { items: MyListsImportItem[]; issues: ConversionIssue[] } => {
+    const entries = deduplicateSourceEntries(rawEntries);
     const issues: ConversionIssue[] = [];
     const items: MyListsImportItem[] = [];
     const tvGroups = new Map<string, CollapsedShowGroup>();
@@ -283,6 +317,8 @@ export const collapseAnimeEntries = (
             });
         }
 
+        const hasMeaningfulSeasonData = activeSeasons.some(s => s.rating !== null || s.redo > 0);
+
         items.push(stripUndefined({
             mediaType: MediaType.ANIME,
             mediaName: canonicalTitle,
@@ -294,7 +330,7 @@ export const collapseAnimeEntries = (
             favorite,
             comment,
             firstWatchProgress,
-            seasons: activeSeasons.length > 0 ? activeSeasons : undefined,
+            seasons: hasMeaningfulSeasonData ? activeSeasons : undefined,
         }));
     }
 

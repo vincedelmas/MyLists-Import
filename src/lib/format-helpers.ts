@@ -1,8 +1,9 @@
-import {GamesPlatformsEnum, type GamesPlatform} from "@/lib/mylists-schema";
+import {GamesPlatformsEnum, PLAYTIME_MAX_MINUTES, type GamesPlatform} from "@/lib/mylists-schema";
 
 
 const ISBN_PATTERN = /^(?:\d{9}[\dXx]|\d{13})$/;
-const YEAR_PREFIX_PATTERN = /(?:^|\D)([12]\d{3})(?:\D|$)/;
+const LEADING_YEAR_PATTERN = /^([12]\d{3})(?:\D|$)/;
+const YEAR_PREFIX_PATTERN = /(?:^|[^-\d])([12]\d{3})(?:\D|$)/;
 const STRICT_YEAR_PATTERN = /^[12]\d{3}$/;
 
 
@@ -20,24 +21,26 @@ export const parseIsbn = (raw: string | undefined | null): string | undefined =>
 };
 
 
-/** Extract a valid 4-digit calendar year (1000–2999) from a year or date string. */
+/** Extract a valid 4-digit calendar year (1000–2999) from a year or date string. Ignores negative/BC years. */
 export const extractYear = (raw: string | number | undefined | null): string | undefined => {
     if (raw === undefined || raw === null) return undefined;
     const trimmed = String(raw).trim();
-    if (!trimmed) return undefined;
+    if (!trimmed || trimmed.startsWith("-")) return undefined;
     if (STRICT_YEAR_PATTERN.test(trimmed)) return trimmed;
+    const leading = trimmed.match(LEADING_YEAR_PATTERN);
+    if (leading) return leading[1];
     const match = trimmed.match(YEAR_PREFIX_PATTERN);
     return match ? match[1] : undefined;
 };
 
 
-/** Convert simple HTML breaks and tags found in exports (Goodreads/MAL) into plain text. */
+/** Convert simple HTML breaks and tags found in exports (e.g. Goodreads) into plain text without eating `<3` etc. */
 export const htmlToPlainText = (raw: string | undefined | null): string | undefined => {
     if (!raw) return undefined;
     const text = raw
         .replace(/<br\s*\/?>/gi, "\n")
         .replace(/<\/p>\s*<p[^>]*>/gi, "\n\n")
-        .replace(/<[^>]+>/g, "")
+        .replace(/<\/?[a-zA-Z][^>]*>/g, "")
         .replace(/&amp;/g, "&")
         .replace(/&lt;/g, "<")
         .replace(/&gt;/g, ">")
@@ -186,6 +189,49 @@ export const mapGamePlatform = (raw: string | undefined | null): GamesPlatform |
     for (const [pattern, platform] of PLATFORM_ALIASES) {
         if (pattern.test(trimmed)) return platform;
     }
+    return undefined;
+};
+
+
+/**
+ * Parse playtime strings ("12h 30m", "3h 00min", "22h 30m 15s", "12:30:00", "03:00", or plain numbers) into minutes.
+ * `plainUnit` controls how bare numeric strings (e.g. "14.5") are interpreted.
+ */
+export const parseDurationMinutes = (
+    raw: string | undefined | null,
+    plainUnit: "hours" | "minutes",
+): number | undefined => {
+    const trimmed = raw?.trim();
+    if (!trimmed || trimmed === "--" || trimmed === "-") return undefined;
+
+    // HH:MM:SS or HH:MM
+    const colonMatch = trimmed.match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/);
+    if (colonMatch) {
+        const hours = Number(colonMatch[1]);
+        const mins = Number(colonMatch[2]);
+        const secs = Number(colonMatch[3] ?? 0);
+        const total = Math.round(hours * 60 + mins + secs / 60);
+        return total > 0 ? Math.min(total, PLAYTIME_MAX_MINUTES) : undefined;
+    }
+
+    // "12h 30m", "3h 00min", "22h 30m 15s", "45m"
+    const unitMatch = trimmed.match(
+        /^(?:(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?)?\s*(?:(\d+(?:\.\d+)?)\s*m(?:in(?:s|utes?)?)?)?\s*(?:(\d+(?:\.\d+)?)\s*s(?:ec(?:s|onds?)?)?)?$/i,
+    );
+    if (unitMatch && (unitMatch[1] || unitMatch[2] || unitMatch[3])) {
+        const hours = Number(unitMatch[1] ?? 0);
+        const mins = Number(unitMatch[2] ?? 0);
+        const secs = Number(unitMatch[3] ?? 0);
+        const total = Math.round(hours * 60 + mins + secs / 60);
+        return total > 0 ? Math.min(total, PLAYTIME_MAX_MINUTES) : undefined;
+    }
+
+    const num = Number(trimmed);
+    if (Number.isFinite(num) && num > 0) {
+        const total = plainUnit === "hours" ? Math.round(num * 60) : Math.round(num);
+        return total > 0 ? Math.min(total, PLAYTIME_MAX_MINUTES) : undefined;
+    }
+
     return undefined;
 };
 

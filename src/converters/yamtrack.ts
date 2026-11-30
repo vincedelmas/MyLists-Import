@@ -1,12 +1,11 @@
 import {collapseAnimeEntries, type AnimeSourceEntry, type AnimeStatus} from "@/lib/anime-collapse";
 import {parseCsvRecords} from "@/lib/csv";
-import {parseTenPointRating} from "@/lib/format-helpers";
+import {parseDurationMinutes, parseIsbn, parseTenPointRating} from "@/lib/format-helpers";
 import type {ConversionIssue, ConverterDefinition} from "@/converters/types";
 import {
     ApiProviderType,
     capComment,
     MediaType,
-    PLAYTIME_MAX_MINUTES,
     PROGRESS_MAX,
     REDO_MAX,
     Status,
@@ -49,37 +48,6 @@ const parseNonNegInt = (raw: string | undefined): number | undefined => {
     if (!trimmed) return undefined;
     const n = Number(trimmed);
     return Number.isInteger(n) && n >= 0 ? n : undefined;
-};
-
-
-/** Parse Yamtrack game playtime ("3h 00min", "12h 30m", "03:00", or integer minutes) into minutes. */
-const parseYamtrackPlaytimeMinutes = (raw: string | undefined): number | undefined => {
-    const trimmed = raw?.trim();
-    if (!trimmed) return undefined;
-
-    const unitMatch = trimmed.match(/^(?:(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?)?\s*(?:(\d+(?:\.\d+)?)\s*m(?:in(?:s|utes?)?)?)?$/i);
-    if (unitMatch && (unitMatch[1] || unitMatch[2])) {
-        const hours = Number(unitMatch[1] ?? 0);
-        const mins = Number(unitMatch[2] ?? 0);
-        const total = Math.round(hours * 60 + mins);
-        return total > 0 ? Math.min(total, PLAYTIME_MAX_MINUTES) : undefined;
-    }
-
-    const colonMatch = trimmed.match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/);
-    if (colonMatch) {
-        const hours = Number(colonMatch[1]);
-        const mins = Number(colonMatch[2]);
-        const secs = Number(colonMatch[3] ?? 0);
-        const total = Math.round(hours * 60 + mins + secs / 60);
-        return total > 0 ? Math.min(total, PLAYTIME_MAX_MINUTES) : undefined;
-    }
-
-    const plain = Number(trimmed);
-    if (Number.isFinite(plain) && plain > 0) {
-        return Math.min(Math.round(plain), PLAYTIME_MAX_MINUTES);
-    }
-
-    return undefined;
 };
 
 
@@ -390,7 +358,7 @@ export const yamtrackConverter: ConverterDefinition = {
                     const key = igdbId ? `game:igdb:${igdbId}` : `game:name:${title!.toLowerCase()}`;
                     if (directItems.has(key)) continue;
 
-                    const playtime = parseYamtrackPlaytimeMinutes(rawProgress);
+                    const playtime = parseDurationMinutes(rawProgress, "minutes");
                     directItems.set(key, stripUndefined({
                         mediaType: MediaType.GAMES,
                         mediaName: title,
@@ -406,17 +374,23 @@ export const yamtrackConverter: ConverterDefinition = {
 
                 if (mediaType === "book") {
                     const googleBooksId = source === "google_books" && rawMediaId ? rawMediaId : undefined;
-                    if (!googleBooksId && !title) {
+                    const isbn = !googleBooksId ? parseIsbn(rawMediaId) : undefined;
+                    if (!googleBooksId && !isbn && !title) {
                         issues.push({ file: file.name, row: rowNumber, severity: "skipped", reason: "Book row is missing both Google Books ID and title." });
                         continue;
                     }
-                    const key = googleBooksId ? `book:gb:${googleBooksId}` : `book:name:${title!.toLowerCase()}`;
+                    const key = googleBooksId
+                        ? `book:gb:${googleBooksId}`
+                        : isbn
+                            ? `book:isbn:${isbn}`
+                            : `book:name:${title!.toLowerCase()}`;
                     if (directItems.has(key)) continue;
 
                     const pages = parseNonNegInt(rawProgress);
                     directItems.set(key, stripUndefined({
                         mediaType: MediaType.BOOKS,
                         mediaName: title,
+                        isbn,
                         externalApiSource: googleBooksId ? ApiProviderType.BOOKS : undefined,
                         externalApiId: googleBooksId,
                         status,

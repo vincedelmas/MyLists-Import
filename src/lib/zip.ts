@@ -8,6 +8,21 @@ const decoder = new TextDecoder("utf-8");
 const normalizeZipPath = (rawPath: string) => rawPath.replace(/\\/g, "/").replace(/^\.\//, "").replace(/^\/+/, "");
 
 
+const SEMANTIC_SUBDIRS = new Set([
+    "likes",
+    "deleted",
+    "orphaned",
+    "lists",
+    "ratings",
+    "watched",
+    "watchlist",
+    "history",
+    "playback",
+    "hidden",
+    "comments",
+]);
+
+
 export const extractTextFilesFromZip = (bytes: Uint8Array): InputFile[] => {
     const unzipped = unzipSync(bytes);
     const entries = Object.entries(unzipped)
@@ -22,10 +37,14 @@ export const extractTextFilesFromZip = (bytes: Uint8Array): InputFile[] => {
 
     if (entries.length === 0) return [];
 
-    // If every file lives inside a single top-level directory (e.g. letterboxd-user-2026/...), strip it.
+    // If every file lives inside a single wrapper directory (e.g. letterboxd-user-2026/...), strip it,
+    // unless that directory itself is a semantic subfolder like likes/ or ratings/.
     const firstSegments = new Set(entries.map(({ path }) => path.split("/")[0]));
+    const onlySegment = firstSegments.size === 1 ? [...firstSegments][0] : "";
     const allNested = entries.every(({ path }) => path.includes("/"));
-    const stripPrefix = firstSegments.size === 1 && allNested ? `${[...firstSegments][0]}/` : "";
+    const stripPrefix = onlySegment && allNested && !SEMANTIC_SUBDIRS.has(onlySegment.toLowerCase())
+        ? `${onlySegment}/`
+        : "";
 
     return entries.map(({ path, data }) => {
         const relativePath = stripPrefix ? path.slice(stripPrefix.length) : path;

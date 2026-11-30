@@ -1,5 +1,5 @@
 import {collapseAnimeEntries, type AnimeSourceEntry, type AnimeStatus} from "@/lib/anime-collapse";
-import {hasFavoriteTag, htmlToPlainText, parseTagSet, parseTenPointRating} from "@/lib/format-helpers";
+import {hasFavoriteTag, parseTagSet, parseTenPointRating} from "@/lib/format-helpers";
 import type {ConversionIssue, ConverterDefinition} from "@/converters/types";
 import {
     ApiProviderType,
@@ -24,16 +24,18 @@ const decodeXmlText = (raw: string): string => {
     if (cdata) return cdata[1].trim();
 
     return trimmed
+        .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
+        .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(Number(dec)))
         .replace(/&amp;/g, "&")
         .replace(/&lt;/g, "<")
         .replace(/&gt;/g, ">")
         .replace(/&quot;/g, '"')
-        .replace(/&#0*39;|&apos;/g, "'");
+        .replace(/&apos;/g, "'");
 };
 
 
 const extractBlocks = (xml: string, tagName: string): string[] => {
-    const regex = new RegExp(`<${tagName}>([\\s\\S]*?)</${tagName}>`, "gi");
+    const regex = new RegExp(`<${tagName}(?:\\s[^>]*[^/])?>([\\s\\S]*?)</${tagName}>`, "gi");
     const blocks: string[] = [];
     let match = regex.exec(xml);
     while (match) {
@@ -45,7 +47,7 @@ const extractBlocks = (xml: string, tagName: string): string[] => {
 
 
 const readTag = (block: string, tagName: string): string | undefined => {
-    const regex = new RegExp(`<${tagName}>([\\s\\S]*?)</${tagName}>`, "i");
+    const regex = new RegExp(`<${tagName}(?:\\s[^>]*[^/])?>([\\s\\S]*?)</${tagName}>`, "i");
     const match = block.match(regex);
     if (!match) return undefined;
     const text = decodeXmlText(match[1]);
@@ -176,7 +178,7 @@ export const myAnimeListConverter: ConverterDefinition = {
                     rating: rating ?? undefined,
                     watchedEpisodes: parseNonNegInt(readTag(block, "my_watched_episodes")),
                     rewatches: parseNonNegInt(readTag(block, "my_times_watched")),
-                    comment: htmlToPlainText(readTag(block, "my_comments")),
+                    comment: readTag(block, "my_comments"),
                     favorite: hasFavoriteTag(tags) ? true : undefined,
                 });
             });
@@ -223,7 +225,7 @@ export const myAnimeListConverter: ConverterDefinition = {
                 const chapters = parseNonNegInt(readTag(block, "my_read_chapters"));
                 const rereads = parseNonNegInt(readTag(block, "my_times_read"));
                 const tags = parseTagSet(readTag(block, "my_tags"));
-                const { value: comment, truncated } = capComment(htmlToPlainText(readTag(block, "my_comments")));
+                const { value: comment, truncated } = capComment(readTag(block, "my_comments"));
                 if (truncated) {
                     issues.push({
                         file: file.name,
