@@ -22,14 +22,15 @@ const IGNORED_PATH_PREFIXES = ["deleted/", "orphaned/", "lists/"];
 const IGNORED_FILES = new Set(["profile.csv", "comments.csv", "likes/lists.csv", "likes/reviews.csv"]);
 
 
-const classifyLetterboxdFile = (file: InputFile, headers: string[]): LetterboxdKind | null => {
+const isIgnoredLetterboxdPath = (path: string): boolean => {
+    const lower = path.toLowerCase();
+    return IGNORED_PATH_PREFIXES.some(prefix => lower.startsWith(prefix)) || IGNORED_FILES.has(lower);
+};
+
+
+const classifyByPath = (file: InputFile): LetterboxdKind | null => {
     const path = file.path.toLowerCase();
     const base = file.name.toLowerCase();
-
-    if (!path.endsWith(".csv")) return null;
-    if (IGNORED_PATH_PREFIXES.some(prefix => path.startsWith(prefix)) || IGNORED_FILES.has(path)) {
-        return null;
-    }
 
     if (path === "likes/films.csv" || base === "films.csv") return "likes";
     if (base === "watched.csv") return "watched";
@@ -37,7 +38,11 @@ const classifyLetterboxdFile = (file: InputFile, headers: string[]): LetterboxdK
     if (base === "watchlist.csv") return "watchlist";
     if (base === "diary.csv") return "diary";
     if (base === "reviews.csv") return "reviews";
+    return null;
+};
 
+
+const classifyByHeaders = (file: InputFile, headers: string[]): LetterboxdKind | null => {
     // Fallback by header inspection if a user renamed an individual CSV file.
     const headerSet = new Set(headers);
     if (!headerSet.has("Name") || !headerSet.has("Year") || !headerSet.has("Letterboxd URI")) {
@@ -102,12 +107,20 @@ export const letterboxdConverter: ConverterDefinition = {
         const filesUsed: string[] = [];
 
         for (const file of files) {
-            if (!file.path.toLowerCase().endsWith(".csv")) continue;
+            const lowerPath = file.path.toLowerCase();
+            if (!lowerPath.endsWith(".csv")) continue;
+            if (isIgnoredLetterboxdPath(lowerPath)) continue;
 
+            // Letterboxd custom list CSVs start with a multi-section "Letterboxd list export v7" preamble.
+            if (file.content.replace(/^\uFEFF/, "").trimStart().startsWith("Letterboxd list export")) {
+                continue;
+            }
+
+            const pathKind = classifyByPath(file);
             const parsed = parseCsvRecords(file.content);
             if (parsed.headers.length === 0) continue;
 
-            const kind = classifyLetterboxdFile(file, parsed.headers);
+            const kind = pathKind ?? classifyByHeaders(file, parsed.headers);
             if (!kind) continue;
 
             if (!parsed.headers.includes("Name") || !parsed.headers.includes("Year")) {

@@ -45,7 +45,11 @@ describe("letterboxdConverter", () => {
                 + "2023-01-01,Deleted Film,2020,https://boxd.it/del,5,Yes,,2023-01-01\n",
             ),
             "letterboxd-vince-2026/lists/favorites.csv": encode(
-                "Position,Name,Year,URL,Description\n1,List Film,2020,https://boxd.it/l1,\n",
+                "Letterboxd list export v7\n"
+                + "Date,Name,Tags,URL,Description\n"
+                + "2024-01-01,Favorites,,https://boxd.it/list1,\n\n"
+                + "Position,Name,Year,URL,Description\n"
+                + "1,List Film,2020,https://boxd.it/l1,\n",
             ),
             "letterboxd-vince-2026/profile.csv": encode("Date Joined,Username\n2020-01-01,vince\n"),
         });

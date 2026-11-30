@@ -231,16 +231,29 @@ export const aniListConverter: ConverterDefinition = {
         const issues: ConversionIssue[] = [];
         const filesUsed: string[] = [];
 
+        const singleFile = jsonFiles.length === 1;
+
         for (const file of jsonFiles) {
             let parsed: unknown;
             try {
                 parsed = JSON.parse(file.content.replace(/^\uFEFF/, ""));
             }
             catch {
-                throw new Error(`Could not parse JSON in "${file.name}".`);
+                if (singleFile) throw new Error(`Could not parse JSON in "${file.name}".`);
+                continue;
             }
 
-            const { entries, scoreFormat } = extractEntriesFromJson(parsed, file.name);
+            let extracted: { entries: AniListRawEntry[]; scoreFormat?: string; defaultType?: string };
+            try {
+                extracted = extractEntriesFromJson(parsed, file.name);
+            }
+            catch (err) {
+                if (singleFile) throw err;
+                // GDPR ZIP archives include unrelated JSON files (user.json, activities.json, etc.).
+                continue;
+            }
+
+            const { entries, scoreFormat } = extracted;
             if (entries.length === 0) continue;
 
             filesUsed.push(file.name);

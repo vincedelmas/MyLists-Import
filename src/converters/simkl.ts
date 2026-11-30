@@ -285,12 +285,17 @@ export const simklConverter: ConverterDefinition = {
             }));
         };
 
+        const singleFile = supported.length === 1;
+
         for (const file of supported) {
             const lower = file.path.toLowerCase();
 
             if (lower.endsWith(".csv")) {
                 const parsed = parseCsvRecords(file.content);
-                if (parsed.headers.length === 0) throw new Error(`"${file.name}" is empty.`);
+                if (parsed.headers.length === 0) {
+                    if (singleFile) throw new Error(`"${file.name}" is empty.`);
+                    continue;
+                }
 
                 const cols = new Map(parsed.headers.map(h => [h.toLowerCase(), h]));
                 const titleCol = cols.get("title");
@@ -299,9 +304,12 @@ export const simklConverter: ConverterDefinition = {
                 const hasSimklId = cols.has("simkl_id") || cols.has("simkl id");
 
                 if (!titleCol || !typeCol || !statusCol || !hasSimklId) {
-                    throw new Error(
-                        `"${file.name}" does not look like a Simkl CSV backup (expected SIMKL_ID, Title, Type, and Watchlist columns).`,
-                    );
+                    if (singleFile) {
+                        throw new Error(
+                            `"${file.name}" does not look like a Simkl CSV backup (expected SIMKL_ID, Title, Type, and Watchlist columns).`,
+                        );
+                    }
+                    continue;
                 }
 
                 const yearCol = cols.get("year");
@@ -357,11 +365,15 @@ export const simklConverter: ConverterDefinition = {
                 parsed = JSON.parse(file.content.replace(/^\uFEFF/, ""));
             }
             catch {
-                throw new Error(`Could not parse JSON in "${file.name}".`);
+                if (singleFile) throw new Error(`Could not parse JSON in "${file.name}".`);
+                continue;
             }
 
             if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-                throw new Error(`"${file.name}" does not look like a Simkl JSON backup (expected an object with movies, shows, or anime arrays).`);
+                if (singleFile) {
+                    throw new Error(`"${file.name}" does not look like a Simkl JSON backup (expected an object with movies, shows, or anime arrays).`);
+                }
+                continue;
             }
 
             const root = parsed as Record<string, unknown>;
@@ -373,7 +385,10 @@ export const simklConverter: ConverterDefinition = {
 
             const presentSections = sections.filter(s => Array.isArray(root[s.key]));
             if (presentSections.length === 0) {
-                throw new Error(`"${file.name}" does not contain any Simkl movies, shows, or anime arrays.`);
+                if (singleFile) {
+                    throw new Error(`"${file.name}" does not contain any Simkl movies, shows, or anime arrays.`);
+                }
+                continue;
             }
 
             filesUsed.push(file.name);
@@ -402,6 +417,10 @@ export const simklConverter: ConverterDefinition = {
                     });
                 });
             }
+        }
+
+        if (filesUsed.length === 0) {
+            throw new Error("No recognized Simkl CSV or JSON backup files were found.");
         }
 
         const collapsedAnime = collapseAnimeEntries(unmappedAnime);
