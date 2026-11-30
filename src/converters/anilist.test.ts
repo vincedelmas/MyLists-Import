@@ -1,0 +1,163 @@
+import {describe, expect, it} from "vitest";
+import {runConverter} from "@/converters/index";
+import {aniListConverter} from "@/converters/anilist";
+import {ApiProviderType, MediaType, Status} from "@/lib/mylists-schema";
+
+
+describe("aniListConverter", () => {
+    it("parses AniList MediaListCollection JSON (POINT_100), collapses multi-season anime, routes movies, and preserves manga MAL IDs", () => {
+        const payload = {
+            data: {
+                MediaListCollection: {
+                    user: { mediaListOptions: { scoreFormat: "POINT_100" } },
+                    lists: [
+                        {
+                            name: "Completed",
+                            isCustomList: false,
+                            entries: [
+                                {
+                                    status: "COMPLETED",
+                                    score: 85,
+                                    progress: 13,
+                                    repeat: 1,
+                                    media: {
+                                        id: 21459,
+                                        idMal: 31964,
+                                        type: "ANIME",
+                                        format: "TV",
+                                        title: { english: "My Hero Academia", romaji: "Boku no Hero Academia" },
+                                        startDate: { year: 2016 },
+                                    },
+                                },
+                                {
+                                    status: "COMPLETED",
+                                    score: 90,
+                                    progress: 25,
+                                    repeat: 0,
+                                    media: {
+                                        id: 21856,
+                                        idMal: 33486,
+                                        type: "ANIME",
+                                        format: "TV",
+                                        title: { english: "My Hero Academia Season 2" },
+                                        startDate: { year: 2017 },
+                                    },
+                                },
+                                {
+                                    status: "COMPLETED",
+                                    score: 100,
+                                    progress: 1,
+                                    repeat: 0,
+                                    media: {
+                                        id: 199,
+                                        idMal: 199,
+                                        type: "ANIME",
+                                        format: "MOVIE",
+                                        title: { english: "Spirited Away" },
+                                        startDate: { year: 2001 },
+                                    },
+                                },
+                            ],
+                        },
+                        {
+                            name: "Reading",
+                            isCustomList: false,
+                            entries: [
+                                {
+                                    status: "CURRENT",
+                                    score: 95,
+                                    progress: 376,
+                                    repeat: 1,
+                                    notes: "Masterpiece",
+                                    media: {
+                                        id: 30002,
+                                        idMal: 2,
+                                        type: "MANGA",
+                                        format: "MANGA",
+                                        title: { english: "Berserk" },
+                                        startDate: { year: 1989 },
+                                    },
+                                },
+                            ],
+                        },
+                    ],
+                },
+            },
+        };
+
+        const result = runConverter(aniListConverter, [
+            { name: "anilist.json", path: "anilist.json", content: JSON.stringify(payload) },
+        ]);
+
+        expect(result.issues).toEqual([]);
+        expect(result.countsByMediaType).toEqual({
+            [MediaType.MOVIES]: 1,
+            [MediaType.ANIME]: 1,
+            [MediaType.MANGA]: 1,
+        });
+        expect(result.items).toEqual([
+            {
+                mediaType: MediaType.MOVIES,
+                mediaName: "Spirited Away",
+                releaseDate: "2001",
+                externalApiSource: ApiProviderType.TMDB,
+                externalApiId: "129",
+                status: Status.COMPLETED,
+                rating: 10,
+            },
+            {
+                mediaType: MediaType.ANIME,
+                mediaName: "My Hero Academia",
+                releaseDate: "2016",
+                externalApiSource: ApiProviderType.TMDB,
+                externalApiId: "65930",
+                status: Status.COMPLETED,
+                rating: 8.8,
+                firstWatchProgress: 38,
+                seasons: [
+                    { season: 1, redo: 1, rating: 8.5 },
+                    { season: 2, redo: 0, rating: 9 },
+                ],
+            },
+            {
+                mediaType: MediaType.MANGA,
+                mediaName: "Berserk",
+                releaseDate: "1989",
+                externalApiSource: ApiProviderType.MANGA,
+                externalApiId: "2",
+                status: Status.IN_PROGRESS,
+                rating: 9.5,
+                comment: "Masterpiece",
+                currentChapter: 376,
+                redo: 1,
+            },
+        ]);
+    });
+
+    it("resolves title-less AniList GDPR list entries purely via offline anilist_id -> TMDB mapping", () => {
+        const gdpr = [
+            { media_id: 151807, status: "COMPLETED", score: 80, progress: 12, repeat: 0 },
+            { media_id: 176496, status: "CURRENT", score: 90, progress: 6, repeat: 0 },
+        ];
+
+        const result = runConverter(aniListConverter, [
+            { name: "lists.json", path: "lists.json", content: JSON.stringify(gdpr) },
+        ]);
+
+        expect(result.issues).toEqual([]);
+        expect(result.items).toEqual([
+            {
+                mediaType: MediaType.ANIME,
+                externalApiSource: ApiProviderType.TMDB,
+                externalApiId: "127532",
+                status: Status.IN_PROGRESS,
+                rating: 8.5,
+                firstWatchProgress: 18,
+                seasons: [
+                    { season: 1, redo: 0, rating: 8 },
+                    { season: 2, redo: 0, rating: 9 },
+                ],
+            },
+        ]);
+    });
+});

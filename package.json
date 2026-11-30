@@ -10,7 +10,8 @@
         "typecheck": "tsc --noEmit",
         "lint": "oxlint",
         "test": "bun run --bun vitest run",
-        "convert": "bun scripts/convert.ts"
+        "convert": "bun scripts/convert.ts",
+        "update-anime-map": "bun scripts/update-anime-map.ts"
     },
     "dependencies": {
         "fflate": "^0.8.2",

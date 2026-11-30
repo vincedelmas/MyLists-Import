@@ -1,0 +1,87 @@
+[
+  {
+    "plays": 14,
+    "last_watched_at": "2025-01-10T21:00:00.000Z",
+    "show": {
+      "title": "Breaking Bad",
+      "year": 2008,
+      "ids": {
+        "trakt": 1388,
+        "slug": "breaking-bad",
+        "tvdb": 81189,
+        "imdb": "tt0903747",
+        "tmdb": 1396
+      }
+    },
+    "seasons": [
+      {
+        "number": 0,
+        "episodes": [
+          { "number": 1, "plays": 1 }
+        ]
+      },
+      {
+        "number": 1,
+        "episodes": [
+          { "number": 1, "plays": 2 },
+          { "number": 2, "plays": 2 },
+          { "number": 3, "plays": 2 }
+        ]
+      },
+      {
+        "number": 2,
+        "episodes": [
+          { "number": 1, "plays": 1 },
+          { "number": 2, "plays": 1 }
+        ]
+      }
+    ]
+  },
+  {
+    "plays": 5,
+    "last_watched_at": "2025-02-01T19:00:00.000Z",
+    "show": {
+      "title": "Attack on Titan",
+      "year": 2013,
+      "ids": {
+        "trakt": 54020,
+        "slug": "attack-on-titan",
+        "tvdb": 267440,
+        "imdb": "tt2560140",
+        "tmdb": 1429
+      }
+    },
+    "seasons": [
+      {
+        "number": 1,
+        "episodes": [
+          { "number": 1, "plays": 1 },
+          { "number": 2, "plays": 1 },
+          { "number": 3, "plays": 1 }
+        ]
+      }
+    ]
+  },
+  {
+    "plays": 2,
+    "last_watched_at": "2024-08-01T19:00:00.000Z",
+    "show": {
+      "title": "Dropped Show",
+      "year": 2020,
+      "ids": {
+        "trakt": 99999,
+        "imdb": "tt9999991",
+        "tmdb": 999991
+      }
+    },
+    "seasons": [
+      {
+        "number": 1,
+        "episodes": [
+          { "number": 1, "plays": 1 },
+          { "number": 2, "plays": 1 }
+        ]
+      }
+    ]
+  }
+]

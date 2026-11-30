@@ -1,0 +1,30 @@
+[
+  {
+    "plays": 2,
+    "last_watched_at": "2025-02-15T20:00:00.000Z",
+    "movie": {
+      "title": "Dune",
+      "year": 2021,
+      "ids": {
+        "trakt": 293990,
+        "slug": "dune-2021",
+        "imdb": "tt1160419",
+        "tmdb": 438631
+      }
+    }
+  },
+  {
+    "plays": 1,
+    "last_watched_at": "2024-05-01T18:00:00.000Z",
+    "movie": {
+      "title": "Spirited Away",
+      "year": 2001,
+      "ids": {
+        "trakt": 103,
+        "slug": "spirited-away-2001",
+        "imdb": "tt0245429",
+        "tmdb": 129
+      }
+    }
+  }
+]

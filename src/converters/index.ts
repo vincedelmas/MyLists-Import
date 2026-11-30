@@ -1,5 +1,13 @@
+import {aniListConverter} from "@/converters/anilist";
+import {goodreadsConverter} from "@/converters/goodreads";
+import {grouveeConverter} from "@/converters/grouvee";
+import {howLongToBeatConverter} from "@/converters/howlongtobeat";
 import {imdbConverter} from "@/converters/imdb";
 import {letterboxdConverter} from "@/converters/letterboxd";
+import {myAnimeListConverter} from "@/converters/myanimelist";
+import {steamConverter} from "@/converters/steam";
+import {storyGraphConverter} from "@/converters/storygraph";
+import {traktConverter} from "@/converters/trakt";
 import type {ConversionIssue, ConversionResult, ConverterDefinition, InputFile} from "@/converters/types";
 import {
     buildMyListsExportFiles,
@@ -14,6 +22,14 @@ import {
 export const CONVERTERS: readonly ConverterDefinition[] = [
     letterboxdConverter,
     imdbConverter,
+    traktConverter,
+    goodreadsConverter,
+    storyGraphConverter,
+    steamConverter,
+    grouveeConverter,
+    howLongToBeatConverter,
+    myAnimeListConverter,
+    aniListConverter,
 ];
 
 

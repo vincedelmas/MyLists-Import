@@ -1,0 +1,97 @@
+{
+  "data": {
+    "MediaListCollection": {
+      "user": {
+        "mediaListOptions": {
+          "scoreFormat": "POINT_100"
+        }
+      },
+      "lists": [
+        {
+          "name": "Completed",
+          "isCustomList": false,
+          "entries": [
+            {
+              "status": "COMPLETED",
+              "score": 85,
+              "progress": 13,
+              "repeat": 1,
+              "notes": "Awesome Season 1",
+              "media": {
+                "id": 21459,
+                "idMal": 31964,
+                "type": "ANIME",
+                "format": "TV",
+                "title": { "english": "My Hero Academia", "romaji": "Boku no Hero Academia" },
+                "startDate": { "year": 2016 }
+              }
+            },
+            {
+              "status": "COMPLETED",
+              "score": 90,
+              "progress": 25,
+              "repeat": 0,
+              "media": {
+                "id": 21856,
+                "idMal": 33486,
+                "type": "ANIME",
+                "format": "TV",
+                "title": { "english": "My Hero Academia Season 2", "romaji": "Boku no Hero Academia 2" },
+                "startDate": { "year": 2017 }
+              }
+            },
+            {
+              "status": "COMPLETED",
+              "score": 100,
+              "progress": 1,
+              "repeat": 2,
+              "media": {
+                "id": 199,
+                "idMal": 199,
+                "type": "ANIME",
+                "format": "MOVIE",
+                "title": { "english": "Spirited Away", "romaji": "Sen to Chihiro no Kamikakushi" },
+                "startDate": { "year": 2001 }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Watching",
+          "isCustomList": false,
+          "entries": [
+            {
+              "status": "CURRENT",
+              "score": 0,
+              "progress": 10,
+              "repeat": 0,
+              "media": {
+                "id": 100166,
+                "idMal": 36456,
+                "type": "ANIME",
+                "format": "TV",
+                "title": { "english": "My Hero Academia Season 3", "romaji": "Boku no Hero Academia 3" },
+                "startDate": { "year": 2018 }
+              }
+            },
+            {
+              "status": "CURRENT",
+              "score": 95,
+              "progress": 376,
+              "repeat": 1,
+              "notes": "Peak dark fantasy",
+              "media": {
+                "id": 30002,
+                "idMal": 2,
+                "type": "MANGA",
+                "format": "MANGA",
+                "title": { "english": "Berserk", "romaji": "Berserk" },
+                "startDate": { "year": 1989 }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

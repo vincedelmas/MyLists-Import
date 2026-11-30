@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<myanimelist>
+  <myinfo>
+    <user_id>123456</user_id>
+    <user_name>sampleuser</user_name>
+    <user_export_type>2</user_export_type>
+  </myinfo>
+  <manga>
+    <manga_mangadb_id>2</manga_mangadb_id>
+    <manga_title><![CDATA[Berserk]]></manga_title>
+    <my_read_chapters>376</my_read_chapters>
+    <my_score>10</my_score>
+    <my_status>Reading</my_status>
+    <my_times_read>1</my_times_read>
+    <my_comments><![CDATA[Unmatched artwork.]]></my_comments>
+    <my_tags><![CDATA[seinen, favorites]]></my_tags>
+  </manga>
+  <manga>
+    <manga_mangadb_id>656</manga_mangadb_id>
+    <manga_title><![CDATA[Vagabond]]></manga_title>
+    <my_read_chapters>327</my_read_chapters>
+    <my_score>9</my_score>
+    <my_status>On-Hold</my_status>
+    <my_times_read>0</my_times_read>
+  </manga>
+  <manga>
+    <manga_mangadb_id>13</manga_mangadb_id>
+    <manga_title><![CDATA[One Piece]]></manga_title>
+    <my_read_chapters>0</my_read_chapters>
+    <my_score>0</my_score>
+    <my_status>Plan to Read</my_status>
+    <my_times_read>0</my_times_read>
+  </manga>
+</myanimelist>

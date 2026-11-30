@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<myanimelist>
+  <myinfo>
+    <user_id>123456</user_id>
+    <user_name>sampleuser</user_name>
+    <user_export_type>1</user_export_type>
+  </myinfo>
+  <anime>
+    <series_animedb_id>31964</series_animedb_id>
+    <series_title><![CDATA[Boku no Hero Academia]]></series_title>
+    <series_type>TV</series_type>
+    <series_episodes>13</series_episodes>
+    <my_watched_episodes>13</my_watched_episodes>
+    <my_score>8</my_score>
+    <my_status>Completed</my_status>
+    <my_times_watched>1</my_times_watched>
+    <my_comments><![CDATA[Great start to the series.]]></my_comments>
+    <my_tags><![CDATA[shonen, favorites]]></my_tags>
+  </anime>
+  <anime>
+    <series_animedb_id>33486</series_animedb_id>
+    <series_title><![CDATA[Boku no Hero Academia 2nd Season]]></series_title>
+    <series_type>TV</series_type>
+    <series_episodes>25</series_episodes>
+    <my_watched_episodes>25</my_watched_episodes>
+    <my_score>9</my_score>
+    <my_status>Completed</my_status>
+    <my_times_watched>0</my_times_watched>
+    <my_comments><![CDATA[Sports festival arc rules.]]></my_comments>
+    <my_tags><![CDATA[]]></my_tags>
+  </anime>
+  <anime>
+    <series_animedb_id>36456</series_animedb_id>
+    <series_title><![CDATA[Boku no Hero Academia 3rd Season]]></series_title>
+    <series_type>TV</series_type>
+    <series_episodes>25</series_episodes>
+    <my_watched_episodes>10</my_watched_episodes>
+    <my_score>0</my_score>
+    <my_status>Watching</my_status>
+    <my_times_watched>0</my_times_watched>
+    <my_comments><![CDATA[]]></my_comments>
+    <my_tags><![CDATA[]]></my_tags>
+  </anime>
+  <anime>
+    <series_animedb_id>38408</series_animedb_id>
+    <series_title><![CDATA[Boku no Hero Academia 4th Season]]></series_title>
+    <series_type>TV</series_type>
+    <series_episodes>25</series_episodes>
+    <my_watched_episodes>0</my_watched_episodes>
+    <my_score>0</my_score>
+    <my_status>Plan to Watch</my_status>
+    <my_times_watched>0</my_times_watched>
+    <my_comments><![CDATA[]]></my_comments>
+    <my_tags><![CDATA[]]></my_tags>
+  </anime>
+  <anime>
+    <series_animedb_id>16498</series_animedb_id>
+    <series_title><![CDATA[Shingeki no Kyojin]]></series_title>
+    <series_type>TV</series_type>
+    <my_watched_episodes>25</my_watched_episodes>
+    <my_score>9</my_score>
+    <my_status>Completed</my_status>
+    <my_times_watched>0</my_times_watched>
+  </anime>
+  <anime>
+    <series_animedb_id>25777</series_animedb_id>
+    <series_title><![CDATA[Shingeki no Kyojin Season 2]]></series_title>
+    <series_type>TV</series_type>
+    <my_watched_episodes>12</my_watched_episodes>
+    <my_score>8</my_score>
+    <my_status>Completed</my_status>
+    <my_times_watched>0</my_times_watched>
+  </anime>
+  <anime>
+    <series_animedb_id>35760</series_animedb_id>
+    <series_title><![CDATA[Shingeki no Kyojin Season 3]]></series_title>
+    <series_type>TV</series_type>
+    <my_watched_episodes>12</my_watched_episodes>
+    <my_score>8</my_score>
+    <my_status>Completed</my_status>
+    <my_times_watched>0</my_times_watched>
+  </anime>
+  <anime>
+    <series_animedb_id>38524</series_animedb_id>
+    <series_title><![CDATA[Shingeki no Kyojin Season 3 Part 2]]></series_title>
+    <series_type>TV</series_type>
+    <my_watched_episodes>10</my_watched_episodes>
+    <my_score>10</my_score>
+    <my_status>Completed</my_status>
+    <my_times_watched>1</my_times_watched>
+  </anime>
+  <anime>
+    <series_animedb_id>199</series_animedb_id>
+    <series_title><![CDATA[Sen to Chihiro no Kamikakushi]]></series_title>
+    <series_type>Movie</series_type>
+    <my_watched_episodes>1</my_watched_episodes>
+    <my_score>10</my_score>
+    <my_status>Completed</my_status>
+    <my_times_watched>2</my_times_watched>
+    <my_comments><![CDATA[Studio Ghibli perfection.]]></my_comments>
+    <my_tags><![CDATA[favorites]]></my_tags>
+  </anime>
+</myanimelist>

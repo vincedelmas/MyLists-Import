@@ -1,0 +1,11 @@
+[
+  {
+    "section": "progress_watched",
+    "type": "show",
+    "show": {
+      "title": "Dropped Show",
+      "year": 2020,
+      "ids": { "trakt": 99999, "imdb": "tt9999991", "tmdb": 999991 }
+    }
+  }
+]

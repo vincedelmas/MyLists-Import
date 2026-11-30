@@ -1,0 +1,191 @@
+import {GamesPlatformsEnum, type GamesPlatform} from "@/lib/mylists-schema";
+
+
+const ISBN_PATTERN = /^(?:\d{9}[\dXx]|\d{13})$/;
+const YEAR_PREFIX_PATTERN = /(?:^|\D)([12]\d{3})(?:\D|$)/;
+const STRICT_YEAR_PATTERN = /^[12]\d{3}$/;
+
+
+/** Strip Excel formula wrapper (`="978..."`) and separators, returning a valid ISBN-10/13 or undefined. */
+export const parseIsbn = (raw: string | undefined | null): string | undefined => {
+    if (!raw) return undefined;
+    let cleaned = raw.trim();
+    const formulaMatch = cleaned.match(/^="?([^"]*)"?$/);
+    if (formulaMatch) {
+        cleaned = formulaMatch[1].trim();
+    }
+    cleaned = cleaned.replace(/[\s-]/g, "");
+    if (!ISBN_PATTERN.test(cleaned)) return undefined;
+    return cleaned.toUpperCase();
+};
+
+
+/** Extract a valid 4-digit calendar year (1000–2999) from a year or date string. */
+export const extractYear = (raw: string | number | undefined | null): string | undefined => {
+    if (raw === undefined || raw === null) return undefined;
+    const trimmed = String(raw).trim();
+    if (!trimmed) return undefined;
+    if (STRICT_YEAR_PATTERN.test(trimmed)) return trimmed;
+    const match = trimmed.match(YEAR_PREFIX_PATTERN);
+    return match ? match[1] : undefined;
+};
+
+
+/** Convert simple HTML breaks and tags found in exports (Goodreads/MAL) into plain text. */
+export const htmlToPlainText = (raw: string | undefined | null): string | undefined => {
+    if (!raw) return undefined;
+    const text = raw
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<\/p>\s*<p[^>]*>/gi, "\n\n")
+        .replace(/<[^>]+>/g, "")
+        .replace(/&amp;/g, "&")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;|&apos;/g, "'")
+        .trim();
+    return text || undefined;
+};
+
+
+/** Parse a comma-separated list of tags/shelves into a lowercase Set. */
+export const parseTagSet = (raw: string | undefined | null): Set<string> => {
+    if (!raw) return new Set();
+    return new Set(
+        raw.split(",")
+            .map(token => token.trim().toLowerCase())
+            .filter(Boolean),
+    );
+};
+
+
+/** Check whether a tag/shelf set indicates a favorite. */
+export const hasFavoriteTag = (tags: Set<string>): boolean => {
+    return tags.has("favorite") || tags.has("favorites") || tags.has("favourite") || tags.has("favourites");
+};
+
+
+/** Parse a 0–5 star score (supports quarter/half stars) into MyLists's 0–10 scale. Returns null for empty/0. */
+export const parseFiveStarRating = (
+    raw: string | number | undefined | null,
+    options: { allowZeroAsUnrated?: boolean; step?: number } = {},
+): number | null | "invalid" => {
+    if (raw === undefined || raw === null) return null;
+    const trimmed = String(raw).trim();
+    if (!trimmed) return null;
+
+    const value = Number(trimmed);
+    if (!Number.isFinite(value)) return "invalid";
+    if (value === 0 && options.allowZeroAsUnrated) return null;
+    if (value < 0 || value > 5) return "invalid";
+
+    if (options.step) {
+        const scaled = value / options.step;
+        if (Math.abs(scaled - Math.round(scaled)) > 1e-6) return "invalid";
+    }
+
+    return Math.round(value * 2 * 100) / 100;
+};
+
+
+/** Parse a 0–10 score into MyLists's 0–10 scale. Returns null for empty/0 (when allowZeroAsUnrated). */
+export const parseTenPointRating = (
+    raw: string | number | undefined | null,
+    options: { allowZeroAsUnrated?: boolean; integerOnly?: boolean } = {},
+): number | null | "invalid" => {
+    if (raw === undefined || raw === null) return null;
+    const trimmed = String(raw).trim();
+    if (!trimmed) return null;
+
+    const value = Number(trimmed);
+    if (!Number.isFinite(value)) return "invalid";
+    if (value === 0 && options.allowZeroAsUnrated) return null;
+    if (value < 0 || value > 10) return "invalid";
+    if (options.integerOnly && !Number.isInteger(value)) return "invalid";
+
+    return Math.round(value * 100) / 100;
+};
+
+
+/** Parse a 0–100 score (e.g. AniList POINT_100, HLTB percentage) into MyLists's 0–10 scale. */
+export const parseHundredPointRating = (
+    raw: string | number | undefined | null,
+    options: { allowZeroAsUnrated?: boolean } = {},
+): number | null | "invalid" => {
+    if (raw === undefined || raw === null) return null;
+    const trimmed = String(raw).trim().replace(/%$/, "");
+    if (!trimmed) return null;
+
+    const value = Number(trimmed);
+    if (!Number.isFinite(value)) return "invalid";
+    if (value === 0 && options.allowZeroAsUnrated) return null;
+    if (value < 0 || value > 100) return "invalid";
+
+    // Round to nearest 0.5 on the 0–10 scale (or 0.1 precision: 85 -> 8.5, 92 -> 9.2)
+    return Math.round((value / 10) * 10) / 10;
+};
+
+
+const PLATFORM_EXACT_MAP = new Map<string, GamesPlatform>(
+    Object.values(GamesPlatformsEnum).map(p => [p.toLowerCase(), p]),
+);
+
+const PLATFORM_ALIASES: [RegExp, GamesPlatform][] = [
+    [/\b(pc|windows|mac|macos|os x|linux|steam|steam deck|gog|epic|browser|web)\b/i, GamesPlatformsEnum.PC],
+    [/\bdos\b|ms-dos/i, GamesPlatformsEnum.DOS],
+    [/\b(ps5|playstation\s*5)\b/i, GamesPlatformsEnum.PLAYSTATION_5],
+    [/\b(ps4|playstation\s*4)\b/i, GamesPlatformsEnum.PLAYSTATION_4],
+    [/\b(ps3|playstation\s*3)\b/i, GamesPlatformsEnum.PLAYSTATION_3],
+    [/\b(ps2|playstation\s*2)\b/i, GamesPlatformsEnum.PLAYSTATION_2],
+    [/\b(psvr\s*2|playstation\s*vr\s*2)\b/i, GamesPlatformsEnum.PLAYSTATION_VR2],
+    [/\b(psvr|playstation\s*vr)\b/i, GamesPlatformsEnum.PLAYSTATION_VR],
+    [/\b(ps\s*vita|playstation\s*vita|vita)\b/i, GamesPlatformsEnum.PS_VITA],
+    [/\b(psp|playstation\s*portable)\b/i, GamesPlatformsEnum.PSP],
+    [/\b(ps1|psx|playstation(\s*1)?)\b/i, GamesPlatformsEnum.PLAYSTATION],
+    [/\b(xbox\s*series|xsx|xss)\b/i, GamesPlatformsEnum.XBOX_SERIES],
+    [/\b(xbox\s*one|xbone|xbo)\b/i, GamesPlatformsEnum.XBOX_ONE],
+    [/\b(xbox\s*360|x360)\b/i, GamesPlatformsEnum.XBOX_360],
+    [/\bxbox\b/i, GamesPlatformsEnum.XBOX],
+    [/\b(nintendo\s*)?switch\s*2\b/i, GamesPlatformsEnum.NINTENDO_SWITCH_2],
+    [/\b(nintendo\s*)?switch\b/i, GamesPlatformsEnum.NINTENDO_SWITCH],
+    [/\bwii\s*u\b/i, GamesPlatformsEnum.WII_U],
+    [/\bwii\b/i, GamesPlatformsEnum.WII],
+    [/\b(gamecube|ngc|gcn)\b/i, GamesPlatformsEnum.GAMECUBE],
+    [/\b(nintendo\s*64|n64)\b/i, GamesPlatformsEnum.NINTENDO_64],
+    [/\b(snes|super\s*nintendo|super\s*famicom)\b/i, GamesPlatformsEnum.SNES],
+    [/\b(nes|famicom|nintendo\s*entertainment\s*system)\b/i, GamesPlatformsEnum.NES],
+    [/\b(new\s*)?(nintendo\s*)?3ds\b/i, GamesPlatformsEnum.NINTENDO_3DS],
+    [/\b(nintendo\s*)?ds(i)?\b/i, GamesPlatformsEnum.NINTENDO_DS],
+    [/\b(gba|game\s*boy\s*advance)\b/i, GamesPlatformsEnum.GAME_BOY_ADVANCE],
+    [/\b(gbc|game\s*boy\s*color)\b/i, GamesPlatformsEnum.GAME_BOY_COLOR],
+    [/\b(gb|game\s*boy)\b/i, GamesPlatformsEnum.GAME_BOY],
+    [/\bgame\s*(&|and)\s*watch\b/i, GamesPlatformsEnum.GAME_AND_WATCH],
+    [/\bdreamcast\b/i, GamesPlatformsEnum.DREAMCAST],
+    [/\b(sega\s*)?saturn\b/i, GamesPlatformsEnum.SEGA_SATURN],
+    [/\b(sega\s*)?(genesis|mega\s*drive)\b/i, GamesPlatformsEnum.SEGA_GENESIS],
+    [/\b(sega\s*)?game\s*gear\b/i, GamesPlatformsEnum.SEGA_GAME_GEAR],
+    [/\b(sega\s*)?master\s*system\b/i, GamesPlatformsEnum.SEGA_MASTER_SYSTEM],
+    [/\bneo\s*geo\b/i, GamesPlatformsEnum.NEO_GEO],
+    [/\b(iphone|ipad|ios|apple\s*arcade)\b/i, GamesPlatformsEnum.IPHONE],
+    [/\bandroid\b/i, GamesPlatformsEnum.ANDROID],
+    [/\b(meta\s*quest|oculus\s*quest|quest\s*[123])\b/i, GamesPlatformsEnum.META_QUEST],
+    [/\boculus\b/i, GamesPlatformsEnum.OCULUS],
+    [/\barcade\b/i, GamesPlatformsEnum.ARCADE],
+];
+
+
+/** Map a free-text platform name (e.g. "PlayStation 5", "Nintendo Switch", "PC") to MyLists's canonical GamesPlatform. */
+export const mapGamePlatform = (raw: string | undefined | null): GamesPlatform | undefined => {
+    if (!raw) return undefined;
+    const trimmed = raw.trim();
+    if (!trimmed) return undefined;
+
+    const exact = PLATFORM_EXACT_MAP.get(trimmed.toLowerCase());
+    if (exact) return exact;
+
+    for (const [pattern, platform] of PLATFORM_ALIASES) {
+        if (pattern.test(trimmed)) return platform;
+    }
+    return undefined;
+};
+

@@ -1,0 +1,10 @@
+[
+  {
+    "type": "episode",
+    "show": {
+      "title": "Attack on Titan",
+      "year": 2013,
+      "ids": { "trakt": 54020, "imdb": "tt2560140", "tmdb": 1429 }
+    }
+  }
+]
