@@ -1,0 +1,61 @@
+import {unzipSync} from "fflate";
+import type {InputFile} from "@/converters/types";
+
+
+const decoder = new TextDecoder("utf-8");
+
+
+const normalizeZipPath = (rawPath: string) => rawPath.replace(/\\/g, "/").replace(/^\.\//, "").replace(/^\/+/, "");
+
+
+export const extractTextFilesFromZip = (bytes: Uint8Array): InputFile[] => {
+    const unzipped = unzipSync(bytes);
+    const entries = Object.entries(unzipped)
+        .map(([rawPath, data]) => ({ path: normalizeZipPath(rawPath), data }))
+        .filter(({ path, data }) => (
+            path.length > 0
+            && !path.endsWith("/")
+            && !path.startsWith("__MACOSX/")
+            && !path.split("/").some(seg => seg.startsWith("._"))
+            && data.byteLength > 0
+        ));
+
+    if (entries.length === 0) return [];
+
+    // If every file lives inside a single top-level directory (e.g. letterboxd-user-2026/...), strip it.
+    const firstSegments = new Set(entries.map(({ path }) => path.split("/")[0]));
+    const allNested = entries.every(({ path }) => path.includes("/"));
+    const stripPrefix = firstSegments.size === 1 && allNested ? `${[...firstSegments][0]}/` : "";
+
+    return entries.map(({ path, data }) => {
+        const relativePath = stripPrefix ? path.slice(stripPrefix.length) : path;
+        const name = relativePath.split("/").at(-1) ?? relativePath;
+        return {
+            name,
+            path: relativePath.toLowerCase(),
+            content: decoder.decode(data),
+        };
+    });
+};
+
+
+export const readBrowserFiles = async (files: File[]): Promise<InputFile[]> => {
+    const result: InputFile[] = [];
+
+    for (const file of files) {
+        const lowerName = file.name.toLowerCase();
+        if (lowerName.endsWith(".zip") || file.type === "application/zip" || file.type === "application/x-zip-compressed") {
+            const buffer = new Uint8Array(await file.arrayBuffer());
+            result.push(...extractTextFilesFromZip(buffer));
+        }
+        else {
+            result.push({
+                name: file.name,
+                path: lowerName,
+                content: await file.text(),
+            });
+        }
+    }
+
+    return result;
+};
