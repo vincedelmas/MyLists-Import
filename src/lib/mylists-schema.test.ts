@@ -46,6 +46,16 @@ describe("myListsImportItemSchema", () => {
             achievementsUnlocked: 12,
             achievementsTotal: 10,
         }).success).toBe(false);
+
+        expect(myListsImportItemSchema.safeParse({
+            mediaType: MediaType.SERIES,
+            mediaName: "Breaking Bad",
+            status: Status.COMPLETED,
+            seasons: [
+                { season: 1, redo: 0, rating: 9 },
+                { season: 1, redo: 1, rating: 10 },
+            ],
+        }).success).toBe(false);
     });
 });
 

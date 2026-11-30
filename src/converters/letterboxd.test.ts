@@ -102,4 +102,40 @@ describe("letterboxdConverter", () => {
         expect(result.issues).toHaveLength(2);
         expect(result.issues.map(i => i.title)).toEqual(["Missing Year", "Bad Rating"]);
     });
+
+    it("keeps the latest review by date regardless of CSV row order and supports WatchedDate fallback header", () => {
+        const result = runConverter(letterboxdConverter, [
+            {
+                name: "renamed-diary.csv",
+                path: "renamed-diary.csv",
+                content: [
+                    "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,WatchedDate",
+                    "2024-01-01,Dune,2021,https://boxd.it/d1,4.5,,,2024-01-01",
+                    "2025-02-15,Dune,2021,https://boxd.it/d2,4.5,Yes,,2025-02-15",
+                ].join("\n"),
+            },
+            {
+                name: "reviews.csv",
+                path: "reviews.csv",
+                content: [
+                    "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review,Tags,Watched Date",
+                    '2025-02-15,Dune,2021,https://boxd.it/r2,4.5,Yes,"Newer review.",imax,2025-02-15',
+                    '2024-01-10,Dune,2021,https://boxd.it/r1,4.5,,"Older review.",sci-fi,2024-01-10',
+                ].join("\n"),
+            },
+        ]);
+
+        expect(result.issues).toEqual([]);
+        expect(result.items).toEqual([
+            {
+                mediaType: MediaType.MOVIES,
+                mediaName: "Dune",
+                releaseDate: "2021",
+                status: Status.COMPLETED,
+                rating: 9,
+                comment: "Newer review.",
+                redo: 1,
+            },
+        ]);
+    });
 });

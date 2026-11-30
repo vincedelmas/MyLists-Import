@@ -12,6 +12,7 @@ interface FilmDraft {
     rating?: number;
     favorite?: boolean;
     comment?: string;
+    reviewDate?: string;
     redo: number;
 }
 
@@ -43,7 +44,7 @@ const classifyLetterboxdFile = (file: InputFile, headers: string[]): LetterboxdK
         return null;
     }
     if (headerSet.has("Review")) return "reviews";
-    if (headerSet.has("Rewatch") && headerSet.has("Watched Date")) return "diary";
+    if (headerSet.has("Rewatch") && (headerSet.has("Watched Date") || headerSet.has("WatchedDate"))) return "diary";
     if (headerSet.has("Rating")) return "ratings";
 
     throw new Error(
@@ -210,15 +211,22 @@ export const letterboxdConverter: ConverterDefinition = {
 
                 const { value: comment, truncated } = capComment(values.Review);
                 if (comment) {
-                    draft.comment = comment;
-                    if (truncated) {
-                        issues.push({
-                            file: file.name,
-                            row: rowNumber,
-                            title: id.name,
-                            severity: "warning",
-                            reason: "Review exceeded 5,000 characters and was trimmed to fit MyLists.",
-                        });
+                    const reviewDate = (values["Watched Date"] || values.WatchedDate || values.Date || "").trim();
+                    const shouldReplace = draft.comment === undefined
+                        || !draft.reviewDate
+                        || (reviewDate !== "" && reviewDate >= draft.reviewDate);
+                    if (shouldReplace) {
+                        draft.comment = comment;
+                        draft.reviewDate = reviewDate;
+                        if (truncated) {
+                            issues.push({
+                                file: file.name,
+                                row: rowNumber,
+                                title: id.name,
+                                severity: "warning",
+                                reason: "Review exceeded 5,000 characters and was trimmed to fit MyLists.",
+                            });
+                        }
                     }
                 }
             }

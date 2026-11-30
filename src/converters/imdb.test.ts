@@ -48,6 +48,36 @@ describe("imdbConverter", () => {
         ]);
     });
 
+    it("supports hyphenated TV Mini-Series, empty release year on upcoming titles, and watchlist Description as comment", () => {
+        const watchlistCsv = [
+            "Position,Const,Created,Modified,Description,Title,Original Title,URL,Title Type,IMDb Rating,Runtime (mins),Year,Genres,Num Votes,Release Date,Directors,Your Rating,Date Rated",
+            '1,tt7366338,2024-01-01,2024-01-01,"Recommended by a friend",Chernobyl,Chernobyl,https://www.imdb.com/title/tt7366338/,TV Mini-Series,9.3,60,2019,Drama,880000,2019-05-06,,,',
+            "2,tt1757678,2024-04-01,2024-04-01,,Avatar: Fire and Ash,Avatar: Fire and Ash,https://www.imdb.com/title/tt1757678/,Movie,,,,Action,0,,James Cameron,,",
+        ].join("\n");
+
+        const result = runConverter(imdbConverter, [
+            { name: "watchlist.csv", path: "watchlist.csv", content: watchlistCsv },
+        ]);
+
+        expect(result.issues).toEqual([]);
+        expect(result.items).toEqual([
+            {
+                mediaType: "tv",
+                imdbId: "tt7366338",
+                mediaName: "Chernobyl",
+                releaseDate: "2019",
+                status: Status.PLANNED,
+                comment: "Recommended by a friend",
+            },
+            {
+                mediaType: MediaType.MOVIES,
+                imdbId: "tt1757678",
+                mediaName: "Avatar: Fire and Ash",
+                status: Status.PLANNED,
+            },
+        ]);
+    });
+
     it("rejects non-IMDb CSV headers cleanly", () => {
         expect(() => runConverter(imdbConverter, [
             { name: "random.csv", path: "random.csv", content: "Foo,Bar\n1,2" },

@@ -9,7 +9,8 @@
         "preview": "bun --bun vite preview",
         "typecheck": "tsc --noEmit",
         "lint": "oxlint",
-        "test": "bun run --bun vitest run"
+        "test": "bun run --bun vitest run",
+        "convert": "bun scripts/convert.ts"
     },
     "dependencies": {
         "fflate": "^0.8.2",

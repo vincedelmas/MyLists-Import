@@ -1,6 +1,6 @@
 import {parseCsvRecords} from "@/lib/csv";
 import type {ConversionIssue, ConverterDefinition} from "@/converters/types";
-import {MediaType, Status, stripUndefined, type ImportMediaType, type MyListsImportItem} from "@/lib/mylists-schema";
+import {capComment, MediaType, Status, stripUndefined, type ImportMediaType, type MyListsImportItem} from "@/lib/mylists-schema";
 
 
 type ImdbFileKind = "ratings" | "watchlist";
@@ -15,7 +15,7 @@ const GAME_TYPES = new Set(["videogame"]);
 
 
 const mapImdbTitleType = (rawType: string): ImportMediaType | null => {
-    const normalized = rawType.trim().toLowerCase().replace(/\s+/g, "");
+    const normalized = rawType.trim().toLowerCase().replace(/[\s-]+/g, "");
     if (MOVIE_TYPES.has(normalized)) return MediaType.MOVIES;
     if (TV_TYPES.has(normalized)) return "tv";
     if (GAME_TYPES.has(normalized)) return MediaType.GAMES;
@@ -25,12 +25,12 @@ const mapImdbTitleType = (rawType: string): ImportMediaType | null => {
 
 const detectImdbFileKind = (fileName: string, headers: string[]): ImdbFileKind => {
     const set = new Set(headers);
-    const hasCore = set.has("Const") && set.has("Title") && set.has("Title Type") && set.has("Year");
+    const hasCore = set.has("Const") && set.has("Title") && (set.has("Title Type") || set.has("Type")) && set.has("Year");
     if (!hasCore) {
         throw new Error(`"${fileName}" does not look like an IMDb CSV export (missing Const, Title, Title Type, or Year).`);
     }
 
-    if (set.has("Position") || set.has("Created")) return "watchlist";
+    if (set.has("Position") || set.has("Created") || set.has("Date Added")) return "watchlist";
     if (set.has("Your Rating") && set.has("Date Rated")) return "ratings";
 
     throw new Error(`Could not detect whether "${fileName}" is an IMDb ratings or watchlist CSV export.`);
@@ -93,7 +93,7 @@ export const imdbConverter: ConverterDefinition = {
             for (const { rowNumber, values } of rows) {
                 const imdbId = values.Const?.trim() ?? "";
                 const title = values.Title?.trim() ?? "";
-                const rawType = values["Title Type"]?.trim() ?? "";
+                const rawType = (values["Title Type"] ?? values.Type)?.trim() ?? "";
                 const rawYear = values.Year?.trim() ?? "";
 
                 if (!IMDB_ID_PATTERN.test(imdbId)) {
@@ -149,6 +149,16 @@ export const imdbConverter: ConverterDefinition = {
 
                 const status = kind === "ratings" ? Status.COMPLETED : Status.PLANNED;
                 const releaseDate = rawYear || undefined;
+                const { value: comment, truncated } = capComment(values.Description);
+                if (truncated) {
+                    issues.push({
+                        file: file.name,
+                        row: rowNumber,
+                        title,
+                        severity: "warning",
+                        reason: "Description exceeded 5,000 characters and was trimmed to fit MyLists.",
+                    });
+                }
 
                 const item: MyListsImportItem = mediaType === MediaType.GAMES
                     ? stripUndefined({
@@ -157,6 +167,7 @@ export const imdbConverter: ConverterDefinition = {
                         releaseDate,
                         status,
                         rating,
+                        comment,
                     })
                     : stripUndefined({
                         mediaType,
@@ -165,6 +176,7 @@ export const imdbConverter: ConverterDefinition = {
                         releaseDate,
                         status,
                         rating,
+                        comment,
                     });
 
                 seen.set(imdbId, item);

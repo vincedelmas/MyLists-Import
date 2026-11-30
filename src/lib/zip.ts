@@ -1,4 +1,4 @@
-import {unzipSync} from "fflate";
+import {gunzipSync, unzipSync} from "fflate";
 import type {InputFile} from "@/converters/types";
 
 
@@ -39,6 +39,17 @@ export const extractTextFilesFromZip = (bytes: Uint8Array): InputFile[] => {
 };
 
 
+export const extractTextFileFromGzip = (bytes: Uint8Array, archiveName: string): InputFile => {
+    const innerName = archiveName.replace(/\.gz$/i, "") || archiveName;
+    const baseName = innerName.split(/[\\/]/).at(-1) ?? innerName;
+    return {
+        name: baseName,
+        path: baseName.toLowerCase(),
+        content: decoder.decode(gunzipSync(bytes)),
+    };
+};
+
+
 export const readBrowserFiles = async (files: File[]): Promise<InputFile[]> => {
     const result: InputFile[] = [];
 
@@ -47,6 +58,10 @@ export const readBrowserFiles = async (files: File[]): Promise<InputFile[]> => {
         if (lowerName.endsWith(".zip") || file.type === "application/zip" || file.type === "application/x-zip-compressed") {
             const buffer = new Uint8Array(await file.arrayBuffer());
             result.push(...extractTextFilesFromZip(buffer));
+        }
+        else if (lowerName.endsWith(".gz") || file.type === "application/gzip" || file.type === "application/x-gzip") {
+            const buffer = new Uint8Array(await file.arrayBuffer());
+            result.push(extractTextFileFromGzip(buffer, file.name));
         }
         else {
             result.push({

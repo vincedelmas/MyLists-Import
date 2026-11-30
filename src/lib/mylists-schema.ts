@@ -188,6 +188,10 @@ const tvSeasonStateSchema = z.object({
     rating: z.number().min(0).max(10).nullable(),
 });
 
+const tvSeasonStatesSchema = z.array(tvSeasonStateSchema)
+    .max(PROGRESS_MAX)
+    .refine(seasons => new Set(seasons.map(s => s.season)).size === seasons.length, "Duplicate season numbers.");
+
 const baseItemFields = {
     mediaName: z.string().trim().min(1).nullable().optional(),
     releaseDate: z.string().trim().min(1).nullable().optional(),
@@ -238,7 +242,7 @@ const tvCommonFields = {
     externalApiId: numericExternalIdSchema,
     imdbId: imdbIdSchema,
     firstWatchProgress: optionalProgressSchema,
-    seasons: z.array(tvSeasonStateSchema).max(PROGRESS_MAX).optional(),
+    seasons: tvSeasonStatesSchema.optional(),
 };
 
 const seriesItemSchema = z.object({
@@ -323,6 +327,14 @@ export const myListsImportItemSchema = z.discriminatedUnion("mediaType", [
 ]);
 
 export type MyListsImportItem = z.infer<typeof myListsImportItemSchema>;
+
+
+export const myListsImportEnvelopeSchema = z.object({
+    formatVersion: z.literal(MYLISTS_IMPORT_VERSION),
+    source: z.string().trim().min(1).max(50).optional(),
+    exportedAt: z.string().optional(),
+    items: z.array(myListsImportItemSchema).min(1).max(MAX_IMPORT_ROWS),
+});
 
 
 export interface MyListsExportEnvelope {
