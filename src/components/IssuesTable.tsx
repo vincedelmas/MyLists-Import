@@ -1,37 +1,93 @@
-import {useState} from "react";
+import {useMemo, useState} from "react";
 import {AlertTriangle, ChevronDown, ChevronRight} from "lucide-react";
 import type {ConversionIssue} from "@/converters/types";
 
 
 const PAGE_SIZE = 20;
 
+type SeverityFilter = "all" | ConversionIssue["severity"];
+
 
 export function IssuesTable({ issues }: { issues: ConversionIssue[] }) {
     const [open, setOpen] = useState(issues.some(i => i.severity === "error"));
     const [page, setPage] = useState(1);
+    const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("all");
+
+    const counts = useMemo(() => {
+        const res = { error: 0, warning: 0, skipped: 0 };
+        for (const issue of issues) {
+            res[issue.severity] += 1;
+        }
+        return res;
+    }, [issues]);
+
+    const filtered = useMemo(
+        () => (severityFilter === "all" ? issues : issues.filter(i => i.severity === severityFilter)),
+        [issues, severityFilter],
+    );
 
     if (issues.length === 0) return null;
 
-    const totalPages = Math.max(1, Math.ceil(issues.length / PAGE_SIZE));
+    const presentSeverities = (["error", "warning", "skipped"] as const).filter(s => counts[s] > 0);
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
     const currentPage = Math.min(page, totalPages);
-    const slice = issues.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+    const slice = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
     return (
         <div className="rounded-xl border border-border bg-card">
             <button
                 type="button"
                 onClick={() => setOpen(v => !v)}
-                className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left"
+                className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3 text-left"
             >
-                <span className="flex items-center gap-2 text-sm font-semibold">
-                    <AlertTriangle className="size-4 text-warning"/>
-                    Skipped rows &amp; notices ({issues.length})
+                <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                    <AlertTriangle className={`size-4 ${counts.error > 0 ? "text-destructive" : "text-warning"}`}/>
+                    <span>Notices &amp; skipped rows</span>
+                    <span className="flex flex-wrap items-center gap-1.5 font-normal">
+                        {counts.error > 0 && (
+                            <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-[11px] font-medium text-destructive">
+                                {counts.error} error{counts.error === 1 ? "" : "s"}
+                            </span>
+                        )}
+                        {counts.warning > 0 && (
+                            <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium text-warning">
+                                {counts.warning} warning{counts.warning === 1 ? "" : "s"}
+                            </span>
+                        )}
+                        {counts.skipped > 0 && (
+                            <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                                {counts.skipped} skipped
+                            </span>
+                        )}
+                    </span>
                 </span>
                 {open ? <ChevronDown className="size-4 text-muted-foreground"/> : <ChevronRight className="size-4 text-muted-foreground"/>}
             </button>
 
             {open && (
                 <div className="border-t border-border">
+                    {presentSeverities.length > 1 && (
+                        <div className="flex flex-wrap gap-1 border-b border-border/70 px-4 py-2">
+                            {(["all", ...presentSeverities] as const).map((sev) => (
+                                <button
+                                    key={sev}
+                                    type="button"
+                                    onClick={() => {
+                                        setSeverityFilter(sev);
+                                        setPage(1);
+                                    }}
+                                    className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium capitalize transition ${
+                                        severityFilter === sev
+                                            ? "bg-primary text-primary-foreground"
+                                            : "bg-secondary text-muted-foreground hover:text-foreground"
+                                    }`}
+                                >
+                                    {sev === "all" ? `All (${issues.length})` : `${sev} (${counts[sev]})`}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs">
                             <thead className="bg-muted/50 text-muted-foreground">

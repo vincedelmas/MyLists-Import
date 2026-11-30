@@ -15,7 +15,7 @@ export function Header() {
 
     return (
         <header className="sticky top-0 z-20 border-b border-border/80 bg-background/85 backdrop-blur-md">
-            <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+            <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
                 <div className="flex items-center gap-2.5">
                     <span className="flex size-8 items-center justify-center rounded-lg bg-brand text-white shadow-xs">
                         <ArrowRightLeft className="size-4"/>
