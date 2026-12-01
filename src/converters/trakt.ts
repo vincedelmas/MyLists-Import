@@ -34,6 +34,7 @@ interface TraktWatchedEpisode {
 }
 
 interface TraktWatchedSeason {
+    aired_episodes?: number;
     number?: number;
     episodes?: TraktWatchedEpisode[];
 }
@@ -48,7 +49,7 @@ interface TraktEntry {
     section?: string;
     movie?: TraktMediaObj | null;
     show?: TraktMediaObj | null;
-    season?: { number?: number; ids?: TraktIds | null } | null;
+    season?: { number?: number; aired_episodes?: number; ids?: TraktIds | null } | null;
     episode?: { season?: number; number?: number } | null;
     seasons?: TraktWatchedSeason[];
 }
@@ -84,14 +85,27 @@ interface ShowDraft {
     airedEpisodes?: number;
     status: typeof Status.COMPLETED | typeof Status.IN_PROGRESS | typeof Status.DROPPED | typeof Status.PLANNED;
     explicitStatus: boolean;
-    watched: boolean;
+    episodePlays: Map<number, Map<number, number>>;
+    seasonTotals: Map<number, number>;
     rating?: number;
     comment?: string;
-    firstWatchProgress?: number;
-    seasonRedos: Map<number, number>;
     seasonRatings: Map<number, number>;
-    watchedSeasons: Set<number>;
 }
+
+
+const isPositiveCount = (value: number | null | undefined): value is number => (
+    typeof value === "number" && Number.isInteger(value) && value > 0
+);
+
+
+const playsForSeason = (draft: ShowDraft, season: number): Map<number, number> => {
+    let episodes = draft.episodePlays.get(season);
+    if (!episodes) {
+        episodes = new Map();
+        draft.episodePlays.set(season, episodes);
+    }
+    return episodes;
+};
 
 
 const IMDB_ID_PATTERN = /^tt\d+$/;
@@ -177,7 +191,7 @@ export const traktConverter: ConverterDefinition = {
     notes: [
         "Preserves exact TMDB IDs (and IMDb IDs) so MyLists matches movies and shows directly without title search.",
         "TV shows are tagged as TV (Auto), so MyLists automatically routes anime to Anime and live-action shows to Series.",
-        "Watched episode counts map to firstWatchProgress, and per-season ratings or full-season rewatches carry over into seasons.",
+        "Watched episode counts map to firstWatchProgress (MyLists marks fully watched shows Completed), and per-season ratings or full-season rewatches (when episode totals are present) carry over into seasons.",
         "Hidden progress shows map to Dropped, active playback entries map to In Progress, and watchlist-only entries map to Planned.",
     ],
     convert: (files) => {
@@ -260,7 +274,7 @@ export const traktConverter: ConverterDefinition = {
             const imdbId = validImdbId(obj.ids?.imdb);
             const title = obj.title?.trim() || undefined;
             const year = extractYear(obj.year);
-            const airedEpisodes = typeof obj.aired_episodes === "number" && Number.isInteger(obj.aired_episodes) && obj.aired_episodes > 0
+            const airedEpisodes = isPositiveCount(obj.aired_episodes)
                 ? obj.aired_episodes
                 : undefined;
 
@@ -285,10 +299,9 @@ export const traktConverter: ConverterDefinition = {
                 airedEpisodes,
                 status,
                 explicitStatus: false,
-                watched: status !== Status.PLANNED,
-                seasonRedos: new Map(),
+                episodePlays: new Map(),
+                seasonTotals: new Map(),
                 seasonRatings: new Map(),
-                watchedSeasons: new Set(),
             };
             shows.set(key, draft);
             return draft;
@@ -311,30 +324,18 @@ export const traktConverter: ConverterDefinition = {
         for (const { file, entries } of grouped["watched-shows"]) {
             entries.forEach((entry, idx) => {
                 if (!entry.show) return;
-                const draft = upsertShow(entry.show, Status.COMPLETED, file.name, idx);
-                if (!draft) return;
-                draft.watched = true;
-
-                if (Array.isArray(entry.seasons)) {
-                    let uniqueEpisodes = 0;
-                    for (const season of entry.seasons) {
-                        const seasonNumber = season.number;
-                        if (!Number.isInteger(seasonNumber) || (seasonNumber ?? 0) < 1) continue;
-                        const episodes = Array.isArray(season.episodes) ? season.episodes : [];
-                        if (episodes.length === 0) continue;
-
-                        draft.watchedSeasons.add(seasonNumber!);
-                        uniqueEpisodes += episodes.length;
-
-                        const playCounts = episodes.map(ep => (Number.isInteger(ep.plays) && (ep.plays ?? 0) > 0 ? ep.plays! : 1));
-                        const minPlays = Math.min(...playCounts);
-                        if (minPlays > 1) {
-                            draft.seasonRedos.set(seasonNumber!, Math.min(minPlays - 1, REDO_MAX));
-                        }
-                    }
-
-                    if (uniqueEpisodes > 0) {
-                        draft.firstWatchProgress = Math.min(uniqueEpisodes, PROGRESS_MAX);
+                const draft = upsertShow(entry.show, Status.IN_PROGRESS, file.name, idx);
+                if (!draft || !Array.isArray(entry.seasons)) return;
+                for (const season of entry.seasons) {
+                    const seasonNumber = season.number;
+                    if (!isPositiveCount(seasonNumber)) continue;
+                    if (isPositiveCount(season.aired_episodes)) draft.seasonTotals.set(seasonNumber, season.aired_episodes);
+                    if (!Array.isArray(season.episodes)) continue;
+                    for (const episode of season.episodes) {
+                        if (!isPositiveCount(episode.number)) continue;
+                        const plays = playsForSeason(draft, seasonNumber);
+                        const count = isPositiveCount(episode.plays) ? episode.plays : 1;
+                        plays.set(episode.number, Math.max(plays.get(episode.number) ?? 1, count));
                     }
                 }
             });
@@ -345,7 +346,6 @@ export const traktConverter: ConverterDefinition = {
         const hasWatchedShows = grouped["watched-shows"].length > 0;
         if (!hasWatchedMovies || !hasWatchedShows) {
             const historyMoviePlays = new Map<string, number>();
-            const historyShowSeasonPlays = new Map<string, Map<number, Map<number, number>>>();
 
             for (const { file, entries } of grouped.history) {
                 entries.forEach((entry, idx) => {
@@ -355,18 +355,13 @@ export const traktConverter: ConverterDefinition = {
                         historyMoviePlays.set(draft.key, (historyMoviePlays.get(draft.key) ?? 0) + 1);
                     }
                     else if (!hasWatchedShows && entry.show && (entry.type === "episode" || entry.episode)) {
-                        const draft = upsertShow(entry.show, Status.COMPLETED, file.name, idx);
+                        const draft = upsertShow(entry.show, Status.IN_PROGRESS, file.name, idx);
                         if (!draft) return;
-                        draft.watched = true;
-                        const s = entry.episode?.season;
-                        const e = entry.episode?.number;
-                        if (Number.isInteger(s) && (s ?? 0) >= 1 && Number.isInteger(e) && (e ?? 0) >= 1) {
-                            draft.watchedSeasons.add(s!);
-                            const bySeason = historyShowSeasonPlays.get(draft.key) ?? new Map<number, Map<number, number>>();
-                            const byEp = bySeason.get(s!) ?? new Map<number, number>();
-                            byEp.set(e!, (byEp.get(e!) ?? 0) + 1);
-                            bySeason.set(s!, byEp);
-                            historyShowSeasonPlays.set(draft.key, bySeason);
+                        const season = entry.episode?.season;
+                        const episode = entry.episode?.number;
+                        if (isPositiveCount(season) && isPositiveCount(episode)) {
+                            const plays = playsForSeason(draft, season);
+                            plays.set(episode, (plays.get(episode) ?? 0) + 1);
                         }
                     }
                 });
@@ -375,19 +370,6 @@ export const traktConverter: ConverterDefinition = {
             for (const [key, plays] of historyMoviePlays) {
                 const draft = movies.get(key);
                 if (draft && plays > 1) draft.redo = Math.min(plays - 1, REDO_MAX);
-            }
-            for (const [key, bySeason] of historyShowSeasonPlays) {
-                const draft = shows.get(key);
-                if (!draft) continue;
-                let uniqueEpisodes = 0;
-                for (const [seasonNum, byEp] of bySeason) {
-                    uniqueEpisodes += byEp.size;
-                    const minPlays = Math.min(...byEp.values());
-                    if (minPlays > 1) {
-                        draft.seasonRedos.set(seasonNum, Math.min(minPlays - 1, REDO_MAX));
-                    }
-                }
-                if (uniqueEpisodes > 0) draft.firstWatchProgress = Math.min(uniqueEpisodes, PROGRESS_MAX);
             }
         }
 
@@ -415,18 +397,16 @@ export const traktConverter: ConverterDefinition = {
                 }
                 else if (entry.show && (entry.type === "season" || entry.season)) {
                     const seasonNumber = entry.season?.number;
-                    if (!Number.isInteger(seasonNumber) || (seasonNumber ?? 0) < 1) return;
-                    const draft = upsertShow(entry.show, Status.COMPLETED, file.name, idx);
+                    if (!isPositiveCount(seasonNumber)) return;
+                    const draft = upsertShow(entry.show, Status.IN_PROGRESS, file.name, idx);
                     if (draft) {
-                        draft.watched = true;
-                        draft.watchedSeasons.add(seasonNumber!);
-                        draft.seasonRatings.set(seasonNumber!, rating);
+                        draft.seasonRatings.set(seasonNumber, rating);
+                        if (isPositiveCount(entry.season?.aired_episodes)) draft.seasonTotals.set(seasonNumber, entry.season.aired_episodes);
                     }
                 }
                 else if (entry.show) {
                     const draft = upsertShow(entry.show, Status.COMPLETED, file.name, idx);
                     if (draft) {
-                        draft.watched = true;
                         draft.rating = rating;
                     }
                 }
@@ -566,28 +546,31 @@ export const traktConverter: ConverterDefinition = {
         }
 
         for (const draft of shows.values()) {
-            // If Trakt reports aired_episodes and the user hasn't watched all of them yet, mark In Progress.
-            const resolvedStatus = !draft.explicitStatus
-                && draft.status === Status.COMPLETED
-                && draft.firstWatchProgress !== undefined
+            const uniqueEpisodes = [...draft.episodePlays.values()].reduce((sum, episodes) => sum + episodes.size, 0);
+            const allAiredWatched = uniqueEpisodes > 0
                 && draft.airedEpisodes !== undefined
-                && draft.firstWatchProgress < draft.airedEpisodes
-                ? Status.IN_PROGRESS
-                : draft.status;
-
-            const hasSeasonDetails = draft.seasonRatings.size > 0 || draft.seasonRedos.size > 0;
+                && uniqueEpisodes >= draft.airedEpisodes;
+            const resolvedStatus = !draft.explicitStatus && allAiredWatched ? Status.COMPLETED : draft.status;
+            const seasonRedos = new Map<number, number>();
+            for (const [season, episodes] of draft.episodePlays) {
+                // A watched/history export lists only episodes the user has played.
+                const seasonTotal = draft.seasonTotals.get(season);
+                if (!allAiredWatched && (seasonTotal === undefined || episodes.size < seasonTotal)) continue;
+                const minPlays = Math.min(...episodes.values());
+                if (minPlays > 1) seasonRedos.set(season, Math.min(minPlays - 1, REDO_MAX));
+            }
+            const hasSeasonDetails = draft.seasonRatings.size > 0 || seasonRedos.size > 0;
             let seasons: { season: number; redo: number; rating: number | null }[] | undefined;
 
             if (hasSeasonDetails) {
                 const seasonNumbers = [...new Set([
-                    ...draft.watchedSeasons,
+                    ...draft.episodePlays.keys(),
                     ...draft.seasonRatings.keys(),
-                    ...draft.seasonRedos.keys(),
                 ])].sort((a, b) => a - b);
 
                 seasons = seasonNumbers.map(season => ({
                     season,
-                    redo: draft.seasonRedos.get(season) ?? 0,
+                    redo: seasonRedos.get(season) ?? 0,
                     rating: draft.seasonRatings.get(season) ?? draft.rating ?? null,
                 }));
             }
@@ -602,7 +585,7 @@ export const traktConverter: ConverterDefinition = {
                 status: resolvedStatus,
                 rating: draft.rating,
                 comment: draft.comment,
-                firstWatchProgress: draft.firstWatchProgress,
+                firstWatchProgress: uniqueEpisodes ? Math.min(uniqueEpisodes, PROGRESS_MAX) : undefined,
                 seasons,
             }));
         }

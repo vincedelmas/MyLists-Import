@@ -80,4 +80,15 @@ describe("howLongToBeatConverter", () => {
             },
         ]);
     });
+
+    it("uses the official Review scale for low scores and checks Replay independently of Completed", () => {
+        const content = "Title,Platform,Completed,Replay,Review\nHades,PC,,X,10\nCeleste,PC,X,,5";
+        const result = runConverter(howLongToBeatConverter, [{ name: "export.csv", path: "export.csv", content }]);
+
+        expect(result.issues).toEqual([]);
+        expect(result.items).toMatchObject([
+            { mediaName: "Hades", status: Status.COMPLETED, rating: 1 },
+            { mediaName: "Celeste", status: Status.COMPLETED, rating: 0.5 },
+        ]);
+    });
 });

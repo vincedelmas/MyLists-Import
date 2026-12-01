@@ -80,7 +80,7 @@ export const yamtrackConverter: ConverterDefinition = {
     notes: [
         "Preserves exact provider IDs: TMDB for movies/TV/anime, IGDB for games, MAL for manga, and Google Books for books.",
         "TV season rows merge their per-season scores into the parent TV show, and episode rows are folded cleanly into watch progress.",
-        "MAL-sourced anime entries run through the offline anime-to-TMDB season collapser automatically.",
+        "MAL- and AniList-sourced anime entries run through the offline anime-to-TMDB season collapser automatically.",
         "Game playtime strings (e.g. '3h 00min') convert to minutes; Comics are skipped since MyLists does not have a Comics category.",
     ],
     convert: (files) => {
@@ -91,7 +91,7 @@ export const yamtrackConverter: ConverterDefinition = {
 
         const directItems = new Map<string, MyListsImportItem>();
         const tvShows = new Map<string, TvDraft>();
-        const malAnimeEntries: AnimeSourceEntry[] = [];
+        const animeEntries: AnimeSourceEntry[] = [];
         const issues: ConversionIssue[] = [];
         const filesUsed: string[] = [];
 
@@ -288,12 +288,13 @@ export const yamtrackConverter: ConverterDefinition = {
                 }
 
                 if (mediaType === "anime") {
-                    if (source === "mal") {
-                        const malId = parsePositiveIntString(rawMediaId);
-                        malAnimeEntries.push({
+                    if (source === "mal" || source === "anilist") {
+                        const animeId = Number(parsePositiveIntString(rawMediaId)) || undefined;
+                        animeEntries.push({
                             file: file.name,
                             row: rowNumber,
-                            malId: malId ? Number(malId) : undefined,
+                            malId: source === "mal" ? animeId : undefined,
+                            anilistId: source === "anilist" ? animeId : undefined,
                             title,
                             status: status as AnimeStatus,
                             rating: rating ?? undefined,
@@ -443,7 +444,7 @@ export const yamtrackConverter: ConverterDefinition = {
             }));
         }
 
-        const collapsedAnime = collapseAnimeEntries(malAnimeEntries);
+        const collapsedAnime = collapseAnimeEntries(animeEntries);
 
         return {
             filesUsed,

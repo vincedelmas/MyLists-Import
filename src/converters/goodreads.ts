@@ -145,7 +145,7 @@ export const goodreadsConverter: ConverterDefinition = {
                     });
                 }
 
-                const redo = status === Status.COMPLETED && readCount > 1
+                const redo = status !== Status.PLANNED && readCount > 1
                     ? Math.min(readCount - 1, REDO_MAX)
                     : undefined;
 

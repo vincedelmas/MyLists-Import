@@ -122,4 +122,32 @@ describe("simklConverter", () => {
             },
         ]);
     });
+
+    it.each([
+        { show: { anime_type: "movie", ids: { tmdb: 129, imdb: "tt0245429" } } },
+        { show: { anime_type: "", ids: { tmdb: 129, imdb: "tt0245429" } }, anime_type: "movie" },
+        { show: { anime_type: "   ", ids: { tmdb: 129, mal: 199, imdb: "tt0245429" } } },
+        { show: { ids: { tmdb: 129, mal: 199, imdb: "tt0245429" } } },
+        { show: { ids: { mal: 199, imdb: "tt0245429" } } },
+    ])("recognizes anime films from the explicit format or offline map and retains their IDs", (entry) => {
+        const content = JSON.stringify({ anime: [{ ...entry, status: "completed", user_rating: 9 }] });
+        const result = runConverter(simklConverter, [{ name: "backup.json", path: "backup.json", content }]);
+
+        expect(result.issues).toEqual([]);
+        expect(result.items).toEqual([expect.objectContaining({
+            mediaType: MediaType.MOVIES, externalApiId: "129", imdbId: "tt0245429", rating: 9,
+        })]);
+    });
+
+    it("forwards anime_type as format so unmapped specials and music videos are skipped", () => {
+        const content = JSON.stringify({
+            anime: [
+                { show: { title: "Unmapped PV", anime_type: "music", ids: { mal: 99999999 } }, status: "completed" },
+            ],
+        });
+        const result = runConverter(simklConverter, [{ name: "backup.json", path: "backup.json", content }]);
+
+        expect(result.items).toEqual([]);
+        expect(result.issues).toEqual([expect.objectContaining({ severity: "skipped", title: "Unmapped PV" })]);
+    });
 });

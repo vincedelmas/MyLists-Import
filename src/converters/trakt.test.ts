@@ -24,7 +24,7 @@ describe("traktConverter", () => {
                     show: { title: "Breaking Bad", year: 2008, ids: { trakt: 2, imdb: "tt0903747", tmdb: 1396 } },
                     seasons: [
                         { number: 0, episodes: [{ number: 1, plays: 1 }] },
-                        { number: 1, episodes: [{ number: 1, plays: 2 }, { number: 2, plays: 2 }] },
+                        { number: 1, aired_episodes: 2, episodes: [{ number: 1, plays: 2 }, { number: 2, plays: 2 }] },
                         { number: 2, episodes: [{ number: 1, plays: 1 }] },
                     ],
                 },
@@ -90,7 +90,7 @@ describe("traktConverter", () => {
                 externalApiSource: ApiProviderType.TMDB,
                 externalApiId: "1396",
                 imdbId: "tt0903747",
-                status: Status.COMPLETED,
+                status: Status.IN_PROGRESS,
                 rating: 10,
                 firstWatchProgress: 3,
                 seasons: [
@@ -152,7 +152,7 @@ describe("traktConverter", () => {
                 releaseDate: "2019",
                 externalApiSource: ApiProviderType.TMDB,
                 externalApiId: "87108",
-                status: Status.COMPLETED,
+                status: Status.IN_PROGRESS,
                 firstWatchProgress: 2,
             },
         ]);
@@ -213,5 +213,49 @@ describe("traktConverter", () => {
                 firstWatchProgress: 2,
             },
         ]);
+    });
+
+    it.each(["watched-shows.json", "history.json"])("requires evidence of a complete season before counting rewatches in %s", (path) => {
+        const show = { title: "Breaking Bad", ids: { tmdb: 1396 } };
+        const episode = { type: "episode", show, episode: { season: 1, number: 1 } };
+        const data = path === "history.json"
+            ? [episode, episode]
+            : [{ show, seasons: [{ number: 1, episodes: [{ number: 1, plays: 2 }] }] }];
+        const result = runConverter(traktConverter, [{ name: path, path, content: JSON.stringify(data) }]);
+
+        expect(result.issues).toEqual([]);
+        expect(result.items).toEqual([{
+            mediaType: "tv", mediaName: "Breaking Bad", externalApiSource: ApiProviderType.TMDB,
+            externalApiId: "1396", status: Status.IN_PROGRESS, firstWatchProgress: 1,
+        }]);
+    });
+
+    it("counts a full rewatch when history covers at least every aired episode", () => {
+        const show = { title: "Two-part series", aired_episodes: 2 };
+        const data = [1, 2, 3, 1, 2, 3].map(number => ({ type: "episode", show, episode: { season: 1, number } }));
+        const path = "history.json";
+        const result = runConverter(traktConverter, [{ name: path, path, content: JSON.stringify(data) }]);
+
+        expect(result.issues).toEqual([]);
+        expect(result.items).toMatchObject([{
+            status: Status.COMPLETED, firstWatchProgress: 3, seasons: [{ season: 1, redo: 1 }],
+        }]);
+    });
+
+    it("keeps season-only rated shows In Progress without marking the whole show Completed", () => {
+        const content = JSON.stringify([
+            { type: "season", rating: 8, season: { number: 1 }, show: { title: "Severance", ids: { tmdb: 95396 } } },
+        ]);
+        const result = runConverter(traktConverter, [{ name: "ratings.json", path: "ratings.json", content }]);
+
+        expect(result.issues).toEqual([]);
+        expect(result.items).toEqual([{
+            mediaType: "tv",
+            mediaName: "Severance",
+            externalApiSource: ApiProviderType.TMDB,
+            externalApiId: "95396",
+            status: Status.IN_PROGRESS,
+            seasons: [{ season: 1, redo: 0, rating: 8 }],
+        }]);
     });
 });

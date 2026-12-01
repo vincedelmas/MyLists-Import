@@ -246,12 +246,24 @@ export const letterboxdConverter: ConverterDefinition = {
         }
 
         // 5. likes/films.csv (favorites)
+        const likesOnly = grouped.watched.length === 0
+            && grouped.ratings.length === 0
+            && grouped.diary.length === 0
+            && grouped.reviews.length === 0
+            && grouped.watchlist.length === 0;
         for (const { file, rows } of grouped.likes) {
             for (const { rowNumber, values } of rows) {
                 const id = readIdentity(file.name, rowNumber, values);
                 if (!id) continue;
-                const draft = ensureCompleted(id.name, id.year, id.key);
-                draft.favorite = true;
+                const draft = films.get(id.key);
+                if (draft) draft.favorite = true;
+                else films.set(id.key, {
+                    name: id.name,
+                    year: id.year,
+                    status: likesOnly ? Status.COMPLETED : Status.PLANNED,
+                    redo: 0,
+                    favorite: true,
+                });
             }
         }
 

@@ -1,3 +1,4 @@
+import {lookupAnimeByAnilistId, lookupAnimeByMalId} from "@/lib/anime-map";
 import {collapseAnimeEntries, type AnimeSourceEntry, type AnimeStatus} from "@/lib/anime-collapse";
 import {parseCsvRecords} from "@/lib/csv";
 import {extractYear, parseTenPointRating} from "@/lib/format-helpers";
@@ -27,15 +28,13 @@ interface SimklIds {
 }
 
 interface SimklMediaBody {
+    anime_type?: string | null;
     title?: string | null;
     year?: number | string | null;
     ids?: SimklIds | null;
 }
 
-interface SimklJsonItem {
-    title?: string | null;
-    year?: number | string | null;
-    ids?: SimklIds | null;
+interface SimklJsonItem extends SimklMediaBody {
     movie?: SimklMediaBody | null;
     show?: SimklMediaBody | null;
     anime?: SimklMediaBody | null;
@@ -157,6 +156,7 @@ export const simklConverter: ConverterDefinition = {
             imdbId?: string;
             malId?: string;
             anilistId?: string;
+            animeType?: string | null;
             rawStatus?: string | null;
             rawRating?: unknown;
             rawMemo?: string | null;
@@ -199,8 +199,18 @@ export const simklConverter: ConverterDefinition = {
                 });
             }
 
-            if (params.kind === "movie") {
-                if (!params.tmdbId && !params.imdbId && !params.title) {
+            const animeType = params.animeType?.trim().toLowerCase() || undefined;
+            const animeMatch = params.kind === "anime"
+                ? lookupAnimeByMalId(Number(params.malId)) ?? lookupAnimeByAnilistId(Number(params.anilistId))
+                : undefined;
+            const mappedMovieId = animeMatch?.kind === "movie" ? animeMatch.tmdbId : undefined;
+            const isAnimeMovie = params.kind === "anime" && (animeType
+                ? animeType === "movie"
+                : mappedMovieId !== undefined && (!params.tmdbId || params.tmdbId === mappedMovieId));
+
+            if (params.kind === "movie" || isAnimeMovie) {
+                const movieTmdbId = params.tmdbId ?? mappedMovieId;
+                if (!movieTmdbId && !params.imdbId && !params.title) {
                     issues.push({ file: params.fileName, row: params.row, severity: "skipped", reason: "Movie entry is missing IDs and title." });
                     return;
                 }
@@ -209,7 +219,7 @@ export const simklConverter: ConverterDefinition = {
                 if (status === Status.COMPLETED) movieStatus = Status.COMPLETED;
                 else if (status === Status.PLANNED) movieStatus = Status.PLANNED;
                 else {
-                    movieStatus = rating !== null ? Status.COMPLETED : Status.PLANNED;
+                    movieStatus = rating !== null || (params.watchedEpisodes ?? 0) > 0 ? Status.COMPLETED : Status.PLANNED;
                     issues.push({
                         file: params.fileName,
                         row: params.row,
@@ -219,8 +229,8 @@ export const simklConverter: ConverterDefinition = {
                     });
                 }
 
-                const key = params.tmdbId
-                    ? `movie:tmdb:${params.tmdbId}`
+                const key = movieTmdbId
+                    ? `movie:tmdb:${movieTmdbId}`
                     : params.imdbId
                         ? `movie:imdb:${params.imdbId}`
                         : `movie:name:${params.title!.toLowerCase()}::${params.year ?? ""}`;
@@ -230,8 +240,8 @@ export const simklConverter: ConverterDefinition = {
                     mediaType: MediaType.MOVIES,
                     mediaName: params.title,
                     releaseDate: params.year,
-                    externalApiSource: params.tmdbId ? ApiProviderType.TMDB : undefined,
-                    externalApiId: params.tmdbId,
+                    externalApiSource: movieTmdbId ? ApiProviderType.TMDB : undefined,
+                    externalApiId: movieTmdbId,
                     imdbId: params.imdbId,
                     status: movieStatus,
                     rating: rating ?? undefined,
@@ -249,6 +259,7 @@ export const simklConverter: ConverterDefinition = {
                     anilistId: params.anilistId ? Number(params.anilistId) : undefined,
                     title: params.title,
                     year: params.year,
+                    format: animeType,
                     status: status as AnimeStatus,
                     rating: rating ?? undefined,
                     watchedEpisodes: params.watchedEpisodes ?? 0,
@@ -319,6 +330,9 @@ export const simklConverter: ConverterDefinition = {
                 const imdbCol = cols.get("imdb") ?? cols.get("imdb_id") ?? cols.get("imdb id");
                 const malCol = cols.get("mal") ?? cols.get("mal_id") ?? cols.get("mal id");
 
+                const animeTypeCol = cols.get("anime_type") ?? cols.get("anime type");
+                const anilistCol = cols.get("anilist_id") ?? cols.get("anilist id") ?? cols.get("anilist");
+
                 filesUsed.push(file.name);
 
                 for (const { rowNumber, values } of parsed.rows) {
@@ -349,6 +363,8 @@ export const simklConverter: ConverterDefinition = {
                         tmdbId: tmdbCol ? parsePositiveIntString(values[tmdbCol]) : undefined,
                         imdbId: imdbCol ? parseValidImdbId(values[imdbCol]) : undefined,
                         malId: malCol ? parsePositiveIntString(values[malCol]) : undefined,
+                        animeType: animeTypeCol ? values[animeTypeCol] : undefined,
+                        anilistId: anilistCol ? parsePositiveIntString(values[anilistCol]) : undefined,
                         rawStatus: values[statusCol],
                         rawRating: ratingCol ? values[ratingCol] : undefined,
                         rawMemo: memoCol ? values[memoCol] : undefined,
@@ -408,6 +424,7 @@ export const simklConverter: ConverterDefinition = {
                         imdbId: parseValidImdbId(ids?.imdb),
                         malId: parsePositiveIntString(ids?.mal),
                         anilistId: parsePositiveIntString(ids?.anilist),
+                        animeType: body.anime_type?.trim() || entry.anime_type?.trim() || undefined,
                         rawStatus: user?.status ?? entry.status,
                         rawRating: user?.user_rating ?? user?.rating ?? entry.user_rating ?? entry.rating,
                         rawMemo: user?.memo ?? entry.memo,

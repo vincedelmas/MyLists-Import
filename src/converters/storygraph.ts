@@ -106,9 +106,11 @@ export const storyGraphConverter: ConverterDefinition = {
                     });
                     continue;
                 }
-                const redo = status === Status.COMPLETED && readCount > 1
-                    ? Math.min(readCount - 1, REDO_MAX)
-                    : undefined;
+                const redo = status === Status.COMPLETED
+                    ? (readCount > 1 ? Math.min(readCount - 1, REDO_MAX) : undefined)
+                    : status !== Status.PLANNED && readCount > 0
+                        ? Math.min(readCount, REDO_MAX)
+                        : undefined;
 
                 const tags = parseTagSet(values.Tags);
                 const favorite = hasFavoriteTag(tags) ? true : undefined;

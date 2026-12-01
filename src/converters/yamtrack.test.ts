@@ -106,4 +106,12 @@ describe("yamtrackConverter", () => {
             },
         ]);
     });
+
+    it("uses AniList IDs to identify anime films", () => {
+        const content = "media_id,source,media_type,title,status\n199,anilist,anime,Spirited Away,Completed";
+        const result = runConverter(yamtrackConverter, [{ name: "backup.csv", path: "backup.csv", content }]);
+
+        expect(result.issues).toEqual([]);
+        expect(result.items).toEqual([expect.objectContaining({ mediaType: MediaType.MOVIES, externalApiId: "129" })]);
+    });
 });

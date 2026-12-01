@@ -215,4 +215,45 @@ describe("aniListConverter", () => {
             currentChapter: 100,
         });
     });
+
+    it("imports entries visible only in custom lists and counts shared entries once", () => {
+        const shared = { mediaId: 21459, status: "CURRENT", progress: 5 };
+        const hidden = { media: { type: "MANGA", title: "Hidden book" }, status: "CURRENT", progress: 12 };
+        const content = JSON.stringify({ lists: [
+            { isCustomList: false, entries: [shared] },
+            { isCustomList: true, entries: [hidden, shared] },
+        ] });
+        const result = runConverter(aniListConverter, [{ name: "lists.json", path: "lists.json", content }]);
+
+        expect(result.issues).toEqual([]);
+        expect(result.items).toHaveLength(2);
+        expect(result.items).toContainEqual(expect.objectContaining({ mediaType: MediaType.ANIME, firstWatchProgress: 5 }));
+        expect(result.items).toContainEqual(expect.objectContaining({ mediaName: "Hidden book", currentChapter: 12 }));
+    });
+
+    it("deduplicates custom-list issues and omits redo on Planned manga", () => {
+        const novel = { media: { id: 9001, type: "MANGA", format: "NOVEL", title: "Light Novel" }, status: "CURRENT" };
+        const plannedManga = {
+            media: { id: 9002, idMal: 42, type: "MANGA", format: "MANGA", title: "Planned Manga" },
+            status: "PLANNING",
+            repeat: 2,
+            notes: "x".repeat(5005),
+        };
+        const content = JSON.stringify({ lists: [
+            { isCustomList: false, entries: [novel, plannedManga] },
+            { isCustomList: true, entries: [novel, plannedManga] },
+        ] });
+        const result = runConverter(aniListConverter, [{ name: "lists.json", path: "lists.json", content }]);
+
+        expect(result.issues).toHaveLength(2);
+        expect(result.issues.map(i => i.severity)).toEqual(["skipped", "warning"]);
+        expect(result.items).toEqual([{
+            mediaType: MediaType.MANGA,
+            mediaName: "Planned Manga",
+            externalApiSource: ApiProviderType.MANGA,
+            externalApiId: "42",
+            status: Status.PLANNED,
+            comment: "x".repeat(5000),
+        }]);
+    });
 });

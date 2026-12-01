@@ -33,7 +33,8 @@ describe("letterboxdConverter", () => {
             ),
             "letterboxd-vince-2026/likes/films.csv": encode(
                 "Date,Name,Year,Letterboxd URI\n"
-                + "2024-01-01,Dune,2021,https://boxd.it/1\n",
+                + "2024-01-01,Dune,2021,https://boxd.it/1\n"
+                + "2024-02-02,Blade Runner 2049,2017,https://boxd.it/3\n",
             ),
             "letterboxd-vince-2026/watchlist.csv": encode(
                 "Date,Name,Year,Letterboxd URI\n"
@@ -82,6 +83,7 @@ describe("letterboxdConverter", () => {
                 mediaName: "Blade Runner 2049",
                 releaseDate: "2017",
                 status: Status.PLANNED,
+                favorite: true,
             },
         ]);
     });
@@ -139,6 +141,27 @@ describe("letterboxdConverter", () => {
                 rating: 9,
                 comment: "Newer review.",
                 redo: 1,
+            },
+        ]);
+    });
+
+    it("marks standalone likes/films.csv drops as Completed favorites", () => {
+        const result = runConverter(letterboxdConverter, [
+            {
+                name: "films.csv",
+                path: "likes/films.csv",
+                content: "Date,Name,Year,Letterboxd URI\n2024-01-01,Dune,2021,https://boxd.it/1\n",
+            },
+        ]);
+
+        expect(result.issues).toEqual([]);
+        expect(result.items).toEqual([
+            {
+                mediaType: MediaType.MOVIES,
+                mediaName: "Dune",
+                releaseDate: "2021",
+                status: Status.COMPLETED,
+                favorite: true,
             },
         ]);
     });

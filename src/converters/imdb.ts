@@ -146,19 +146,10 @@ export const imdbConverter: ConverterDefinition = {
                 }
 
                 const status = kind === "ratings" || rating !== undefined ? Status.COMPLETED : Status.PLANNED;
-                const existing = seen.get(imdbId);
-                if (existing) {
-                    // If an earlier duplicate row was unrated Planned and this row is rated Completed, upgrade it.
-                    if (existing.status === Status.PLANNED && status === Status.COMPLETED) {
-                        existing.status = Status.COMPLETED;
-                        if (rating !== undefined) existing.rating = rating;
-                    }
-                    continue;
-                }
-
                 const releaseDate = rawYear || undefined;
                 const { value: comment, truncated } = capComment(values.Description);
-                if (truncated) {
+                const warnIfTruncated = () => {
+                    if (!truncated) return;
                     issues.push({
                         file: file.name,
                         row: rowNumber,
@@ -166,7 +157,23 @@ export const imdbConverter: ConverterDefinition = {
                         severity: "warning",
                         reason: "Description exceeded 5,000 characters and was trimmed to fit MyLists.",
                     });
+                };
+
+                const existing = seen.get(imdbId);
+                if (existing) {
+                    // If an earlier duplicate row was unrated Planned and this row is rated Completed, upgrade it.
+                    if (existing.status === Status.PLANNED && status === Status.COMPLETED) {
+                        existing.status = Status.COMPLETED;
+                        if (rating !== undefined) existing.rating = rating;
+                    }
+                    if (!existing.comment && comment) {
+                        existing.comment = comment;
+                        warnIfTruncated();
+                    }
+                    continue;
                 }
+
+                warnIfTruncated();
 
                 const item: MyListsImportItem = mediaType === MediaType.GAMES
                     ? stripUndefined({

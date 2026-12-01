@@ -9,9 +9,9 @@ describe("storyGraphConverter", () => {
         const csv = [
             "Title,Authors,ISBN/UID,Read Status,Read Count,Star Rating,Review,Tags",
             'Dune,Frank Herbert,9780441172719,read,2,4.75,"Incredible worldbuilding.","sci-fi, favorites"',
-            "The Name of the Wind,Patrick Rothfuss,0756404746,currently-reading,0,,,fantasy",
-            "Indie Story,Jane Doe,sg-uid-12345,to-read,0,,,short",
-            'Dropped Book,Some Author,9780765350381,did-not-finish,0,2.25,"Stopped early.",fantasy',
+            "The Name of the Wind,Patrick Rothfuss,0756404746,currently-reading,1,,,fantasy",
+            "Indie Story,Jane Doe,sg-uid-12345,to-read,2,,,short",
+            'Dropped Book,Some Author,9780765350381,did-not-finish,2,2.25,"Stopped early.",fantasy',
         ].join("\n");
 
         const result = runConverter(storyGraphConverter, [
@@ -36,6 +36,7 @@ describe("storyGraphConverter", () => {
                 mediaName: "The Name of the Wind",
                 isbn: "0756404746",
                 status: Status.IN_PROGRESS,
+                redo: 1,
             },
             {
                 mediaType: MediaType.BOOKS,
@@ -49,6 +50,7 @@ describe("storyGraphConverter", () => {
                 status: Status.DROPPED,
                 rating: 4.5,
                 comment: "Stopped early.",
+                redo: 2,
             },
         ]);
     });

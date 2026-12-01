@@ -32,6 +32,7 @@ interface AniListMediaObject {
 }
 
 interface AniListRawEntry {
+    id?: number;
     mediaId?: number;
     media_id?: number;
     type?: string;
@@ -84,6 +85,20 @@ const readAniListYear = (media: AniListMediaObject | null | undefined): string |
 };
 
 
+const rawEntryDedupKey = (entry: AniListRawEntry): string | null => {
+    const entryId = positiveInt(entry.id);
+    if (entryId) return `entry:${entryId}`;
+    const mediaType = (entry.media?.type ?? entry.type ?? "").trim().toUpperCase();
+    const anilistId = positiveInt(entry.media?.id ?? entry.mediaId ?? entry.media_id);
+    if (anilistId) return `al:${mediaType}:${anilistId}`;
+    const malId = positiveInt(entry.media?.idMal);
+    if (malId) return `mal:${mediaType}:${malId}`;
+    const title = readAniListTitle(entry.media);
+    if (title) return `title:${mediaType}:${title.toLowerCase()}`;
+    return null;
+};
+
+
 const collectFromListsContainer = (
     container: unknown,
     defaultType?: "ANIME" | "MANGA",
@@ -101,15 +116,23 @@ const collectFromListsContainer = (
         const hasGroupedEntries = lists.some(l => Boolean(l && typeof l === "object" && Array.isArray((l as Record<string, unknown>).entries)));
         if (hasGroupedEntries) {
             const entries: AniListRawEntry[] = [];
+            const seen = new Set<string>();
             for (const rawList of lists) {
                 if (!rawList || typeof rawList !== "object") continue;
                 const list = rawList as Record<string, unknown>;
-                if (list.isCustomList === true) continue;
                 if (Array.isArray(list.entries)) {
                     for (const item of list.entries) {
                         if (item && typeof item === "object") {
                             const typed = item as AniListRawEntry;
-                            entries.push(defaultType && !typed.type && !typed.media?.type ? { ...typed, type: defaultType } : typed);
+                            const normalized = defaultType && !typed.type && !typed.media?.type
+                                ? { ...typed, type: defaultType }
+                                : typed;
+                            const dedupKey = rawEntryDedupKey(normalized);
+                            if (dedupKey) {
+                                if (seen.has(dedupKey)) continue;
+                                seen.add(dedupKey);
+                            }
+                            entries.push(normalized);
                         }
                     }
                 }
@@ -336,6 +359,9 @@ export const aniListConverter: ConverterDefinition = {
                         return;
                     }
 
+                    const key = malId ? `mal:${malId}` : `name:${title!.toLowerCase()}`;
+                    if (mangaItems.has(key)) return;
+
                     const { value: comment, truncated } = capComment(entry.notes);
                     if (truncated) {
                         issues.push({
@@ -347,9 +373,6 @@ export const aniListConverter: ConverterDefinition = {
                         });
                     }
 
-                    const key = malId ? `mal:${malId}` : `name:${title!.toLowerCase()}`;
-                    if (mangaItems.has(key)) return;
-
                     mangaItems.set(key, stripUndefined({
                         mediaType: MediaType.MANGA,
                         mediaName: title,
@@ -360,7 +383,7 @@ export const aniListConverter: ConverterDefinition = {
                         rating: rating ?? undefined,
                         comment,
                         currentChapter: progress > 0 ? Math.min(progress, PROGRESS_MAX) : undefined,
-                        redo: repeat > 0 ? Math.min(repeat, REDO_MAX) : undefined,
+                        redo: status !== Status.PLANNED && repeat > 0 ? Math.min(repeat, REDO_MAX) : undefined,
                     }));
                     return;
                 }

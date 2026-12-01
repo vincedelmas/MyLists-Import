@@ -8,7 +8,7 @@ describe("imdbConverter", () => {
     it("auto-detects ratings and watchlist CSVs, prioritizes ratings, and maps movies, auto-tv, and games", () => {
         const watchlistCsv = [
             "Position,Const,Created,Modified,Description,Title,URL,Title Type,IMDb Rating,Runtime (mins),Year,Genres,Num Votes,Release Date,Directors",
-            "1,tt1160419,2024-01-01,2024-01-01,,Dune,https://www.imdb.com/title/tt1160419/,Movie,8.0,155,2021,Sci-Fi,800000,2021-10-22,Denis Villeneuve",
+            "1,tt1160419,2024-01-01,2024-01-01,Watch with Sam,Dune,https://www.imdb.com/title/tt1160419/,Movie,8.0,155,2021,Sci-Fi,800000,2021-10-22,Denis Villeneuve",
             "2,tt0903747,2024-01-02,2024-01-02,,Breaking Bad,https://www.imdb.com/title/tt0903747/,TV Series,9.5,49,2008,Crime,2000000,2008-01-20,",
             "3,tt9999999,2024-01-03,2024-01-03,,Some Episode,https://www.imdb.com/title/tt9999999/,TV Episode,8.5,45,2020,Drama,1000,2020-01-01,",
         ].join("\n");
@@ -32,7 +32,7 @@ describe("imdbConverter", () => {
             [MediaType.GAMES]: 1,
         });
         expect(result.items).toEqual([
-            { mediaType: MediaType.MOVIES, imdbId: "tt1160419", mediaName: "Dune", releaseDate: "2021", status: Status.COMPLETED, rating: 9 },
+            { mediaType: MediaType.MOVIES, imdbId: "tt1160419", mediaName: "Dune", releaseDate: "2021", status: Status.COMPLETED, rating: 9, comment: "Watch with Sam" },
             { mediaType: "tv", imdbId: "tt2560140", mediaName: "Attack on Titan", releaseDate: "2013", status: Status.COMPLETED, rating: 10 },
             { mediaType: MediaType.GAMES, mediaName: "Hades", releaseDate: "2020", status: Status.COMPLETED, rating: 8 },
             { mediaType: "tv", imdbId: "tt0903747", mediaName: "Breaking Bad", releaseDate: "2008", status: Status.PLANNED },
@@ -94,6 +94,22 @@ describe("imdbConverter", () => {
         expect(result.items).toEqual([
             { mediaType: MediaType.MOVIES, imdbId: "tt0468569", mediaName: "The Dark Knight", releaseDate: "2008", status: Status.COMPLETED, rating: 8 },
             { mediaType: "tv", imdbId: "tt0944947", mediaName: "Game of Thrones", releaseDate: "2011", status: Status.PLANNED },
+        ]);
+    });
+
+    it("does not emit a truncation warning when a duplicate row's long Description is ignored", () => {
+        const longNote = "a".repeat(5050);
+        const listCsv = [
+            "Position,Const,Created,Modified,Description,Title,URL,Title Type,IMDb Rating,Runtime (mins),Year,Genres,Num Votes,Release Date,Directors",
+            "1,tt1160419,2024-01-01,2024-01-01,First note,Dune,https://www.imdb.com/title/tt1160419/,Movie,8.0,155,2021,Sci-Fi,800000,2021-10-22,Denis Villeneuve",
+            `2,tt1160419,2024-01-02,2024-01-02,${longNote},Dune,https://www.imdb.com/title/tt1160419/,Movie,8.0,155,2021,Sci-Fi,800000,2021-10-22,Denis Villeneuve`,
+        ].join("\n");
+
+        const result = runConverter(imdbConverter, [{ name: "watchlist.csv", path: "watchlist.csv", content: listCsv }]);
+
+        expect(result.issues).toEqual([]);
+        expect(result.items).toEqual([
+            { mediaType: MediaType.MOVIES, imdbId: "tt1160419", mediaName: "Dune", releaseDate: "2021", status: Status.PLANNED, comment: "First note" },
         ]);
     });
 

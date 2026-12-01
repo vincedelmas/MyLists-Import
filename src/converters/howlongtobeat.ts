@@ -26,7 +26,7 @@ const isTruthyFlag = (raw: string | undefined): boolean => {
 };
 
 
-const parseHltbRating = (raw: string | undefined): number | null | "invalid" => {
+const parseHltbRating = (raw: string | undefined, isOfficialReview: boolean): number | null | "invalid" => {
     const trimmed = raw?.trim();
     if (!trimmed || trimmed === "--" || trimmed === "-") return null;
 
@@ -34,7 +34,8 @@ const parseHltbRating = (raw: string | undefined): number | null | "invalid" => 
     if (!Number.isFinite(cleanNum)) return "invalid";
     if (cleanNum === 0) return null;
 
-    if (trimmed.endsWith("%") || trimmed.endsWith("/100") || cleanNum > 10) {
+    if (trimmed.endsWith("/10")) return parseTenPointRating(cleanNum);
+    if (isOfficialReview || trimmed.endsWith("%") || trimmed.endsWith("/100") || cleanNum > 10) {
         return parseHundredPointRating(cleanNum, { allowZeroAsUnrated: true });
     }
     return parseTenPointRating(cleanNum, { allowZeroAsUnrated: true });
@@ -54,12 +55,14 @@ const mapHltbStatus = (values: Record<string, string>, cols: Map<string, string>
     }
 
     const playingCol = cols.get("playing");
-    const completedCol = cols.get("completed") ?? cols.get("replay") ?? cols.get("replays");
+    const completedCol = cols.get("completed");
+    const replayCol = cols.get("replay") ?? cols.get("replays");
     const retiredCol = cols.get("retired");
     const backlogCol = cols.get("backlog");
 
     if (playingCol && isTruthyFlag(values[playingCol])) return Status.IN_PROGRESS;
     if (completedCol && isTruthyFlag(values[completedCol])) return Status.COMPLETED;
+    if (replayCol && isTruthyFlag(values[replayCol])) return Status.COMPLETED;
     if (retiredCol && isTruthyFlag(values[retiredCol])) return Status.DROPPED;
     if (backlogCol && isTruthyFlag(values[backlogCol])) return Status.PLANNED;
 
@@ -147,7 +150,7 @@ export const howLongToBeatConverter: ConverterDefinition = {
                     continue;
                 }
 
-                const rating = scoreCol ? parseHltbRating(values[scoreCol]) : null;
+                const rating = scoreCol ? parseHltbRating(values[scoreCol], scoreCol === cols.get("review")) : null;
                 if (rating === "invalid") {
                     issues.push({
                         file: file.name,
