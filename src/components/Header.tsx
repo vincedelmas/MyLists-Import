@@ -1,8 +1,10 @@
 import {ArrowRightLeft, ExternalLink, ShieldCheck} from "lucide-react";
-import {MYLISTS_IMPORTS_URL} from "@/lib/mylists-schema";
+import {resolveMyListsImportsUrl} from "@/lib/mylists-handoff";
 
 
 export function Header() {
+    const myListsUrl = resolveMyListsImportsUrl(window.location.href, import.meta.env.VITE_MYLISTS_URL).url;
+
     return (
         <header className="sticky top-0 z-20 border-b border-border/80 bg-background/80 backdrop-blur-md">
             <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
@@ -27,7 +29,7 @@ export function Header() {
                     </span>
 
                     <a
-                        href={MYLISTS_IMPORTS_URL}
+                        href={myListsUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong/80 bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:border-brand/60 hover:bg-card-hover hover:text-brand-text"

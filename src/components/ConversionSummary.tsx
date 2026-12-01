@@ -1,27 +1,30 @@
-import {useMemo, useState} from "react";
+import {useEffect, useMemo, useRef, useState} from "react";
 import {IssuesTable} from "@/components/IssuesTable";
 import type {ConversionResult} from "@/converters/types";
 import {downloadJsonFile, formatBytes} from "@/lib/download";
+import {startMyListsHandoff, type HandoffState} from "@/lib/mylists-handoff";
 import {
     ApiProviderType,
     type ImportMediaType,
     MEDIA_TYPE_META,
     MediaType,
-    MYLISTS_IMPORTS_URL,
     Status,
+    type MyListsExportFile,
     type MyListsImportItem,
 } from "@/lib/mylists-schema";
 import {
+    AlertCircle,
     Check,
     CheckCircle2,
     Code2,
     Copy,
     Download,
-    ExternalLink,
     Heart,
+    Loader2,
     MessageSquareText,
     RotateCcw,
     Search,
+    Send,
     Star,
     Table2,
 } from "lucide-react";
@@ -144,6 +147,19 @@ export function ConversionSummary({ result, onReset }: ConversionSummaryProps) {
     const [viewMode, setViewMode] = useState<"table" | "json">("table");
     const [jsonPartIdx, setJsonPartIdx] = useState(0);
     const [copied, setCopied] = useState(false);
+    const [handoff, setHandoff] = useState<HandoffState>({ status: "idle" });
+    const cancelHandoffRef = useRef<(() => void) | null>(null);
+
+    useEffect(() => () => {
+        cancelHandoffRef.current?.();
+    }, []);
+
+    const handleSendToMyLists = (file: MyListsExportFile) => {
+        cancelHandoffRef.current?.();
+        cancelHandoffRef.current = startMyListsHandoff(file, setHandoff, {
+            envBaseUrl: import.meta.env.VITE_MYLISTS_URL,
+        });
+    };
 
     const presentTypes = Object.keys(result.countsByMediaType) as ImportMediaType[];
 
@@ -233,48 +249,131 @@ export function ConversionSummary({ result, onReset }: ConversionSummaryProps) {
                     })}
                 </div>
 
-                {/* Download button(s) + link to MyLists */}
+                {/* Primary handoff + download actions */}
                 <div className="mt-5 flex flex-wrap items-center gap-2.5">
-                    {result.exportFiles.length > 1 && (
-                        <button
-                            type="button"
-                            onClick={handleDownloadAll}
-                            className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm shadow-brand/20 transition hover:brightness-105"
-                        >
-                            <Download className="size-4"/>
-                            Download all ({result.exportFiles.length} files)
-                        </button>
+                    {result.exportFiles.length === 1 ? (
+                        <>
+                            <button
+                                type="button"
+                                onClick={() => handleSendToMyLists(result.exportFiles[0])}
+                                className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm shadow-brand/20 transition hover:brightness-105"
+                            >
+                                {handoff.status === "waiting" ? (
+                                    <Loader2 className="size-4 animate-spin"/>
+                                ) : handoff.status === "sent" ? (
+                                    <Check className="size-4 stroke-[2.5]"/>
+                                ) : (
+                                    <Send className="size-4"/>
+                                )}
+                                {handoff.status === "waiting"
+                                    ? "Waiting for MyLists…"
+                                    : handoff.status === "sent"
+                                        ? "Sent to MyLists"
+                                        : "Send to MyLists"}
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => downloadJsonFile(result.exportFiles[0])}
+                                className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border-strong/80 bg-card px-4 py-2 text-sm font-medium text-foreground transition hover:border-brand/60 hover:bg-card-hover hover:text-brand-text"
+                            >
+                                <Download className="size-4"/>
+                                Download {result.exportFiles[0].filename}
+                                <span className="text-xs text-muted-foreground">
+                                    ({result.exportFiles[0].itemCount.toLocaleString()} · {formatBytes(result.exportFiles[0].byteSize)})
+                                </span>
+                            </button>
+                        </>
+                    ) : (
+                        <>
+                            <button
+                                type="button"
+                                onClick={handleDownloadAll}
+                                className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm shadow-brand/20 transition hover:brightness-105"
+                            >
+                                <Download className="size-4"/>
+                                Download all ({result.exportFiles.length} files)
+                            </button>
+
+                            {result.exportFiles.map((file, idx) => {
+                                const isWaitingThis = handoff.status === "waiting" && handoff.filename === file.filename;
+                                const isSentThis = handoff.status === "sent" && handoff.filename === file.filename;
+                                return (
+                                    <div
+                                        key={file.filename}
+                                        className="inline-flex items-center overflow-hidden rounded-lg border border-border-strong/80 bg-card"
+                                    >
+                                        <button
+                                            type="button"
+                                            onClick={() => handleSendToMyLists(file)}
+                                            className="inline-flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-medium text-brand-text transition hover:bg-brand/12"
+                                        >
+                                            {isWaitingThis ? (
+                                                <Loader2 className="size-3.5 animate-spin"/>
+                                            ) : isSentThis ? (
+                                                <Check className="size-3.5"/>
+                                            ) : (
+                                                <Send className="size-3.5"/>
+                                            )}
+                                            Send Part {idx + 1}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => downloadJsonFile(file)}
+                                            title={`Download ${file.filename}`}
+                                            className="inline-flex cursor-pointer items-center gap-1.5 border-l border-border px-3 py-2 text-xs font-medium text-foreground transition hover:bg-card-hover"
+                                        >
+                                            <Download className="size-3.5"/>
+                                            <span className="tabular-nums text-muted-foreground">
+                                                {file.itemCount.toLocaleString()} · {formatBytes(file.byteSize)}
+                                            </span>
+                                        </button>
+                                    </div>
+                                );
+                            })}
+                        </>
                     )}
-
-                    {result.exportFiles.map((file) => (
-                        <button
-                            key={file.filename}
-                            type="button"
-                            onClick={() => downloadJsonFile(file)}
-                            className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm transition ${
-                                result.exportFiles.length === 1
-                                    ? "bg-primary font-semibold text-primary-foreground shadow-sm shadow-brand/20 hover:brightness-105"
-                                    : "border border-border-strong/80 bg-card font-medium text-foreground hover:border-brand/60 hover:bg-card-hover"
-                            }`}
-                        >
-                            <Download className="size-4"/>
-                            {result.exportFiles.length === 1 ? `Download ${file.filename}` : file.filename}
-                            <span className="text-xs opacity-80">
-                                ({file.itemCount.toLocaleString()} · {formatBytes(file.byteSize)})
-                            </span>
-                        </button>
-                    ))}
-
-                    <a
-                        href={MYLISTS_IMPORTS_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong/80 bg-card px-4 py-2 text-sm font-medium text-foreground transition hover:border-brand/60 hover:bg-card-hover hover:text-brand-text"
-                    >
-                        Upload on MyLists
-                        <ExternalLink className="size-4"/>
-                    </a>
                 </div>
+
+                {handoff.status !== "idle" && (
+                    <div
+                        className={`mt-3.5 flex items-start gap-2 rounded-lg border px-3.5 py-2.5 text-xs ${
+                            handoff.status === "sent"
+                                ? "border-brand/40 bg-brand/12 text-brand-text"
+                                : handoff.status === "waiting"
+                                    ? "border-info/35 bg-info/12 text-info"
+                                    : "border-warning/40 bg-warning/12 text-warning"
+                        }`}
+                    >
+                        {handoff.status === "sent" ? (
+                            <CheckCircle2 className="mt-0.5 size-3.5 shrink-0"/>
+                        ) : handoff.status === "waiting" ? (
+                            <Loader2 className="mt-0.5 size-3.5 shrink-0 animate-spin"/>
+                        ) : (
+                            <AlertCircle className="mt-0.5 size-3.5 shrink-0"/>
+                        )}
+                        <span>
+                            {handoff.status === "waiting" && !handoff.slow && (
+                                <>Opening MyLists to load <span className="font-mono">{handoff.filename}</span> directly into the import dropzone…</>
+                            )}
+                            {handoff.status === "waiting" && handoff.slow && (
+                                <>Still waiting for MyLists — make sure you&apos;re signed in and no other import is running, or download <span className="font-mono">{handoff.filename}</span> manually.</>
+                            )}
+                            {handoff.status === "sent" && (
+                                <>Loaded <span className="font-mono">{handoff.filename}</span> directly into MyLists! Switch to the MyLists tab and click Start Import.</>
+                            )}
+                            {handoff.status === "blocked" && (
+                                <>Popup blocked by your browser — allow popups for this site or download <span className="font-mono">{handoff.filename}</span> and drop it in MyLists manually.</>
+                            )}
+                            {handoff.status === "closed" && (
+                                <>MyLists tab was closed before <span className="font-mono">{handoff.filename}</span> was received. Click Send again or download the JSON file instead.</>
+                            )}
+                            {handoff.status === "timeout" && (
+                                <>Timed out waiting for MyLists. Ensure you&apos;re signed in on Settings → Imports with no active import, or download <span className="font-mono">{handoff.filename}</span> manually.</>
+                            )}
+                        </span>
+                    </div>
+                )}
             </div>
 
             <IssuesTable issues={result.issues}/>
