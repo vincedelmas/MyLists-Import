@@ -86,7 +86,7 @@ const extractSteamJsonGames = (content: string, fileName: string): SteamGameRow[
 export const steamConverter: ConverterDefinition = {
     id: "steam",
     name: "Steam",
-    tagline: "PC games with exact Steam App IDs, playtime in minutes, and optional achievements from Steam JSON or CSV.",
+    tagline: "PC games with exact Steam App IDs and playtime in minutes from Steam JSON or CSV (plus achievements when included).",
     accept: ".json,.csv,application/json,text/csv",
     multiple: true,
     fileHint: "Drop a Steam GetOwnedGames JSON response (from Steam Web API) or a Steam library CSV with appid, name, and playtime_forever columns.",
@@ -101,7 +101,8 @@ export const steamConverter: ConverterDefinition = {
     notes: [
         "Keeps every game's exact Steam App ID (steamAppId) so MyLists matches directly to IGDB without ambiguous title search.",
         "Steam playtime_forever is preserved in minutes and platform defaults to PC.",
-        "Games with 0 minutes played default to Planned; games with playtime > 0 default to In Progress (or Completed when 100% achievements are unlocked).",
+        "Games with 0 minutes played default to Planned; played games default to In Progress.",
+        "Steam's GetOwnedGames API does not return achievements — achievements (and marking 100% games as Completed) are only imported when your JSON or CSV already provides achievements_unlocked and achievements_total.",
     ],
     convert: (files) => {
         const supported = files.filter(f => {
