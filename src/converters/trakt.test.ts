@@ -258,4 +258,156 @@ describe("traktConverter", () => {
             seasons: [{ season: 1, redo: 0, rating: 8 }],
         }]);
     });
+
+    it("reads watched-history-*.json episode progress when watched-shows.json has no seasons array", () => {
+        const zipBytes = zipSync({
+            "watched-movies.json": encode([]),
+            "watched-shows.json": encode([
+                {
+                    plays: 3,
+                    last_watched_at: "2026-04-01T11:10:00.000Z",
+                    show: { title: "Mini Show", year: 2024, aired_episodes: 2, ids: { tmdb: 1001 } },
+                },
+                {
+                    plays: 2,
+                    last_watched_at: "2026-04-01T11:10:00.000Z",
+                    show: { title: "Ongoing Show", year: 2024, aired_episodes: 10, ids: { tmdb: 1002 } },
+                },
+            ]),
+            "watched-history-1.json": encode([
+                { type: "movie", movie: { title: "Arrival", year: 2016, ids: { tmdb: 329865 } } },
+                { type: "episode", show: { title: "Mini Show", year: 2024, aired_episodes: 2, ids: { tmdb: 1001 } }, episode: { season: 1, number: 1 } },
+                { type: "episode", show: { title: "Mini Show", year: 2024, aired_episodes: 2, ids: { tmdb: 1001 } }, episode: { season: 1, number: 2 } },
+                { type: "episode", show: { title: "Mini Show", year: 2024, aired_episodes: 2, ids: { tmdb: 1001 } }, episode: { season: 1, number: 1 } },
+                { type: "episode", show: { title: "Ongoing Show", year: 2024, aired_episodes: 10, ids: { tmdb: 1002 } }, episode: { season: 1, number: 1 } },
+                { type: "episode", show: { title: "Ongoing Show", year: 2024, aired_episodes: 10, ids: { tmdb: 1002 } }, episode: { season: 1, number: 2 } },
+            ]),
+        });
+
+        const result = runConverter(traktConverter, extractTextFilesFromZip(zipBytes));
+
+        expect(result.issues).toEqual([]);
+        expect(result.items).toEqual([
+            {
+                mediaType: MediaType.MOVIES,
+                mediaName: "Arrival",
+                releaseDate: "2016",
+                externalApiSource: ApiProviderType.TMDB,
+                externalApiId: "329865",
+                status: Status.COMPLETED,
+            },
+            {
+                mediaType: "tv",
+                mediaName: "Mini Show",
+                releaseDate: "2024",
+                externalApiSource: ApiProviderType.TMDB,
+                externalApiId: "1001",
+                status: Status.COMPLETED,
+                firstWatchProgress: 2,
+            },
+            {
+                mediaType: "tv",
+                mediaName: "Ongoing Show",
+                releaseDate: "2024",
+                externalApiSource: ApiProviderType.TMDB,
+                externalApiId: "1002",
+                status: Status.IN_PROGRESS,
+                firstWatchProgress: 2,
+            },
+        ]);
+    });
+
+    it("falls back to summary plays when only a seasonless watched-shows.json is provided", () => {
+        const result = runConverter(traktConverter, [
+            {
+                name: "watched-shows.json",
+                path: "watched-shows.json",
+                content: JSON.stringify([
+                    { plays: 12, show: { title: "Finished Show", year: 2020, aired_episodes: 10, ids: { tmdb: 2001 } } },
+                    { plays: 4, show: { title: "Partial Show", year: 2021, aired_episodes: 10, ids: { tmdb: 2002 } } },
+                ]),
+            },
+        ]);
+
+        expect(result.issues).toEqual([]);
+        expect(result.items).toEqual([
+            {
+                mediaType: "tv",
+                mediaName: "Finished Show",
+                releaseDate: "2020",
+                externalApiSource: ApiProviderType.TMDB,
+                externalApiId: "2001",
+                status: Status.COMPLETED,
+                firstWatchProgress: 10,
+            },
+            {
+                mediaType: "tv",
+                mediaName: "Partial Show",
+                releaseDate: "2021",
+                externalApiSource: ApiProviderType.TMDB,
+                externalApiId: "2002",
+                status: Status.IN_PROGRESS,
+                firstWatchProgress: 4,
+            },
+        ]);
+    });
+
+    it("only maps progress-watched and dropped hidden files to Dropped and ignores custom lists with watchlist/history in their slug", () => {
+        const zipBytes = zipSync({
+            "watched-history-1.json": encode([
+                { type: "episode", show: { title: "Dropped A", ids: { tmdb: 3001 } }, episode: { season: 1, number: 1 } },
+                { type: "episode", show: { title: "Dropped B", ids: { tmdb: 3002 } }, episode: { season: 1, number: 1 } },
+            ]),
+            "hidden-progress-watched.json": encode([
+                { type: "show", show: { title: "Dropped A", ids: { tmdb: 3001 } } },
+            ]),
+            "hidden-dropped.json": encode([
+                { type: "show", show: { title: "Dropped B", ids: { tmdb: 3002 } } },
+            ]),
+            "hidden-recommendations.json": encode([
+                { type: "show", show: { title: "Dismissed Rec", ids: { tmdb: 3003 } } },
+            ]),
+            "hidden-calendar.json": encode([
+                { type: "show", show: { title: "Hidden From Calendar", ids: { tmdb: 3004 } } },
+            ]),
+            "lists-list-123-my-watchlist.json": encode([
+                { type: "movie", movie: { title: "Custom List Movie", ids: { tmdb: 3005 } } },
+            ]),
+            "lists-list-456-history-docs.json": encode([
+                { type: "movie", movie: { title: "Custom History Movie", ids: { tmdb: 3006 } } },
+            ]),
+            "lists-watchlist.json": encode([
+                { type: "show", show: { title: "Real Watchlist Show", ids: { tmdb: 3007 } } },
+            ]),
+        });
+
+        const result = runConverter(traktConverter, extractTextFilesFromZip(zipBytes));
+
+        expect(result.issues).toEqual([]);
+        expect(result.items).toEqual([
+            {
+                mediaType: "tv",
+                mediaName: "Dropped A",
+                externalApiSource: ApiProviderType.TMDB,
+                externalApiId: "3001",
+                status: Status.DROPPED,
+                firstWatchProgress: 1,
+            },
+            {
+                mediaType: "tv",
+                mediaName: "Dropped B",
+                externalApiSource: ApiProviderType.TMDB,
+                externalApiId: "3002",
+                status: Status.DROPPED,
+                firstWatchProgress: 1,
+            },
+            {
+                mediaType: "tv",
+                mediaName: "Real Watchlist Show",
+                externalApiSource: ApiProviderType.TMDB,
+                externalApiId: "3007",
+                status: Status.PLANNED,
+            },
+        ]);
+    });
 });

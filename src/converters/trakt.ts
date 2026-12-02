@@ -83,6 +83,7 @@ interface ShowDraft {
     tmdbId?: string;
     imdbId?: string;
     airedEpisodes?: number;
+    summaryPlays?: number;
     status: typeof Status.COMPLETED | typeof Status.IN_PROGRESS | typeof Status.DROPPED | typeof Status.PLANNED;
     explicitStatus: boolean;
     episodePlays: Map<number, Map<number, number>>;
@@ -143,6 +144,13 @@ const mediaKey = (kind: "movie" | "show", obj: TraktMediaObj): string | null => 
 };
 
 
+const isDroppedHiddenFile = (path: string, base: string): boolean => {
+    if (base === "hidden.json" || /^hidden-\d+\.json$/.test(base)) return true;
+    const target = path.includes("hidden/") ? path.slice(path.lastIndexOf("hidden/") + "hidden/".length) : base;
+    return /(?:^|[-_])(progress[-_]watched|dropped)(?:[-_.\d]|$)/.test(target);
+};
+
+
 const classifyTraktFile = (file: InputFile): TraktFileKind | null => {
     const path = file.path.toLowerCase();
     const base = file.name.toLowerCase();
@@ -151,10 +159,10 @@ const classifyTraktFile = (file: InputFile): TraktFileKind | null => {
     if (base.startsWith("watched-movies") || path.endsWith("watched/movies.json")) return "watched-movies";
     if (base.startsWith("watched-shows") || path.endsWith("watched/shows.json")) return "watched-shows";
     if (base.startsWith("ratings") || path.includes("ratings/")) return "ratings";
-    if (base.includes("watchlist") || path.includes("watchlist/")) return "watchlist";
-    if (base.includes("history") || path.includes("history/")) return "history";
+    if (base.startsWith("watchlist") || base.startsWith("lists-watchlist") || path.includes("watchlist/")) return "watchlist";
+    if (base.startsWith("history") || base.startsWith("watched-history") || path.includes("history/")) return "history";
     if (base.startsWith("playback") || path.includes("playback/")) return "playback";
-    if (base.startsWith("hidden") || path.includes("hidden/")) return "hidden";
+    if ((base.startsWith("hidden") || path.includes("hidden/")) && isDroppedHiddenFile(path, base)) return "hidden";
     if (base.startsWith("comments") || path.includes("comments/")) return "comments";
     return null;
 };
@@ -179,7 +187,7 @@ export const traktConverter: ConverterDefinition = {
     tagline: "Movies and TV shows with exact TMDB & IMDb IDs, episode progress, season ratings, and watchlists.",
     accept: ".zip,.json,application/zip,application/json",
     multiple: true,
-    fileHint: "Drop your Trakt GDPR data export .zip archive directly, or drop individual JSON files (watched-movies.json, watched-shows.json, ratings*.json, watchlist*.json).",
+    fileHint: "Drop your Trakt GDPR data export .zip archive directly, or drop individual JSON files (watched-movies.json, watched-shows.json, watched-history*.json, ratings*.json, lists-watchlist.json).",
     exportUrl: "https://trakt.tv/settings/data",
     exportLinkLabel: "Open Trakt Data Export",
     supportedMediaTypes: [MediaType.MOVIES, "tv"],
@@ -307,12 +315,17 @@ export const traktConverter: ConverterDefinition = {
             return draft;
         };
 
+        const watchedMovieKeys = new Set<string>();
+        const showsWithSeasonEpisodes = new Set<string>();
+        const showsSeenInHistory = new Set<string>();
+
         // 1. watched-movies.json
         for (const { file, entries } of grouped["watched-movies"]) {
             entries.forEach((entry, idx) => {
                 if (!entry.movie) return;
                 const draft = upsertMovie(entry.movie, Status.COMPLETED, file.name, idx);
                 if (!draft) return;
+                watchedMovieKeys.add(draft.key);
                 const plays = entry.plays ?? entry.play_count ?? 1;
                 if (Number.isInteger(plays) && plays > 1) {
                     draft.redo = Math.min(plays - 1, REDO_MAX);
@@ -325,7 +338,16 @@ export const traktConverter: ConverterDefinition = {
             entries.forEach((entry, idx) => {
                 if (!entry.show) return;
                 const draft = upsertShow(entry.show, Status.IN_PROGRESS, file.name, idx);
-                if (!draft || !Array.isArray(entry.seasons)) return;
+                if (!draft) return;
+                if (!Array.isArray(entry.seasons) || entry.seasons.length === 0) {
+                    const showPlays = entry.plays ?? entry.play_count;
+                    if (isPositiveCount(showPlays)) {
+                        draft.summaryPlays = Math.max(draft.summaryPlays ?? 0, showPlays);
+                    }
+                    return;
+                }
+
+                let addedSeasonEpisode = false;
                 for (const season of entry.seasons) {
                     const seasonNumber = season.number;
                     if (!isPositiveCount(seasonNumber)) continue;
@@ -336,27 +358,32 @@ export const traktConverter: ConverterDefinition = {
                         const plays = playsForSeason(draft, seasonNumber);
                         const count = isPositiveCount(episode.plays) ? episode.plays : 1;
                         plays.set(episode.number, Math.max(plays.get(episode.number) ?? 1, count));
+                        addedSeasonEpisode = true;
                     }
                 }
+                if (addedSeasonEpisode) showsWithSeasonEpisodes.add(draft.key);
             });
         }
 
-        // 3. history-*.json fallback (only used when watched-movies / watched-shows are absent)
-        const hasWatchedMovies = grouped["watched-movies"].length > 0;
-        const hasWatchedShows = grouped["watched-shows"].length > 0;
-        if (!hasWatchedMovies || !hasWatchedShows) {
+        // 3. watched-history-*.json / history-*.json (fills any movies or shows without per-episode data from watched-*.json)
+        if (grouped.history.length > 0) {
             const historyMoviePlays = new Map<string, number>();
 
             for (const { file, entries } of grouped.history) {
                 entries.forEach((entry, idx) => {
-                    if (!hasWatchedMovies && entry.movie && (entry.type === "movie" || !entry.show)) {
+                    if (entry.movie && (entry.type === "movie" || !entry.show)) {
+                        const key = mediaKey("movie", entry.movie);
+                        if (key && watchedMovieKeys.has(key)) return;
                         const draft = upsertMovie(entry.movie, Status.COMPLETED, file.name, idx);
                         if (!draft) return;
                         historyMoviePlays.set(draft.key, (historyMoviePlays.get(draft.key) ?? 0) + 1);
                     }
-                    else if (!hasWatchedShows && entry.show && (entry.type === "episode" || entry.episode)) {
+                    else if (entry.show && (entry.type === "episode" || entry.episode)) {
+                        const key = mediaKey("show", entry.show);
+                        if (key && showsWithSeasonEpisodes.has(key)) return;
                         const draft = upsertShow(entry.show, Status.IN_PROGRESS, file.name, idx);
                         if (!draft) return;
+                        showsSeenInHistory.add(draft.key);
                         const season = entry.episode?.season;
                         const episode = entry.episode?.number;
                         if (isPositiveCount(season) && isPositiveCount(episode)) {
@@ -426,11 +453,11 @@ export const traktConverter: ConverterDefinition = {
             });
         }
 
-        // 6. hidden.json (hidden from watched progress → Dropped)
+        // 6. hidden*.json (hidden from watched progress or dropped → Dropped)
         for (const { file, entries } of grouped.hidden) {
             entries.forEach((entry, idx) => {
                 if (!entry.show) return;
-                if (entry.section && entry.section !== "progress_watched") return;
+                if (entry.section && entry.section !== "progress_watched" && entry.section !== "dropped") return;
                 const draft = upsertShow(entry.show, Status.DROPPED, file.name, idx);
                 if (draft) {
                     draft.status = Status.DROPPED;
@@ -547,9 +574,13 @@ export const traktConverter: ConverterDefinition = {
 
         for (const draft of shows.values()) {
             const uniqueEpisodes = [...draft.episodePlays.values()].reduce((sum, episodes) => sum + episodes.size, 0);
-            const allAiredWatched = uniqueEpisodes > 0
+            const fallbackEpisodes = uniqueEpisodes === 0 && !showsSeenInHistory.has(draft.key) && draft.summaryPlays !== undefined
+                ? (draft.airedEpisodes !== undefined ? Math.min(draft.summaryPlays, draft.airedEpisodes) : draft.summaryPlays)
+                : 0;
+            const watchedEpisodes = uniqueEpisodes || fallbackEpisodes;
+            const allAiredWatched = watchedEpisodes > 0
                 && draft.airedEpisodes !== undefined
-                && uniqueEpisodes >= draft.airedEpisodes;
+                && watchedEpisodes >= draft.airedEpisodes;
             const resolvedStatus = !draft.explicitStatus && allAiredWatched ? Status.COMPLETED : draft.status;
             const seasonRedos = new Map<number, number>();
             for (const [season, episodes] of draft.episodePlays) {
@@ -585,7 +616,7 @@ export const traktConverter: ConverterDefinition = {
                 status: resolvedStatus,
                 rating: draft.rating,
                 comment: draft.comment,
-                firstWatchProgress: uniqueEpisodes ? Math.min(uniqueEpisodes, PROGRESS_MAX) : undefined,
+                firstWatchProgress: watchedEpisodes ? Math.min(watchedEpisodes, PROGRESS_MAX) : undefined,
                 seasons,
             }));
         }
